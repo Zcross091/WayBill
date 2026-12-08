@@ -4,7 +4,7 @@ Split shared lodging, meals, and transit receipts across friends with live per-p
 
 WayBill is a free, no-sign-up group trip expense calculator. Log who paid what, pick exactly who participated in each shared cost, split equally or by exact amounts, and let WayBill compute the fewest direct transfers needed to settle everyone up. Works offline — your trip data stays in your browser, never on a server.
 
-[Open the app →](https://waybill.example.com/app/) | [Marketing site](https://waybill.example.com/)
+[Open the app →](https://zcross091.github.io/WayBill/app/) | [Marketing site](https://zcross091.github.io/WayBill/)
 
 ---
 
@@ -206,7 +206,7 @@ This repository is optimized for discovery:
 - **README** uses descriptive headings and keywords (split expenses, group trip, settle up, lodging meals transit, minimum transfers) for GitHub and search discovery.
 - **Asset photos** are exposed as a slideshow gallery at `site/gallery.html` with descriptive `alt` text on every image.
 
-Replace `example.com` with your deployed domain in `site/index.html`, `site/sitemap.xml`, `site/robots.txt`, and the JSON-LD before going live.
+Replace `example.com` references were swapped to `https://zcross091.github.io/WayBill/` in `site/index.html`, `site/sitemap.xml`, `site/robots.txt`, and the JSON-LD before going live.
 
 ---
 
