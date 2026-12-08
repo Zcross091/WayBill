@@ -4,8 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
   return {
+    // Serve the built SPA under /app so the marketing site at / can mount it.
+    // Dev keeps base '/' so `npm run dev` is unaffected.
+    base: command === 'serve' ? '/' : '/app/',
     plugins: [
       react(),
       tailwindcss(),

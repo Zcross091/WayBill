@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Waybill — Split Trip Costs, Settle Up With the Fewest Transfers</title>
+    <meta
+      name="description"
+      content="Waybill tracks every shared receipt on a group trip — lodging, meals, transit — shows live per-person balances, and computes the minimum number of direct transfers to settle everyone up. No sign-up, works offline, data stays on your device."
+    />
+    <meta name="theme-color" content="#f8fafc" />
+    <!-- Replace example.com with the deployed domain before going live
+         (also in sitemap.xml, robots.txt, and the JSON-LD below). -->
+    <link rel="canonical" href="https://example.com/" />
+
+    <!-- Open Graph / social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Waybill" />
+    <meta property="og:title" content="Waybill — Split Trip Costs, Settle Up With the Fewest Transfers" />
+    <meta
+      property="og:description"
+      content="Log shared trip receipts, pick who was in on each one, and settle up with the minimum number of direct transfers. Free, no sign-up, works on your device."
+    />
+    <meta property="og:image" content="./assets/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="800" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Waybill — Split Trip Costs, Settle Up With the Fewest Transfers" />
+    <meta
+      name="twitter:description"
+      content="Log shared trip receipts, pick who was in on each one, and settle up with the minimum number of direct transfers."
+    />
+    <meta name="twitter:image" content="./assets/og-image.png" />
+
+    <!-- Replace example.com with the deployed domain before going live. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Waybill",
+        "url": "https://example.com/",
+        "applicationCategory": "FinanceApplication",
+        "operatingSystem": "Web",
+        "description": "Group trip split-expense calculator: log shared lodging, meals, and transit receipts, pick who participated in each, and settle up with the minimum number of direct transfers.",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How much does Waybill cost?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Waybill is free to use. There is no sign-up, no account, and no card required — open it, start a trip, and go."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where is my trip data stored?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On your device, in your browser. Waybill does not send trip data to any server. You can export any trip as a CSV to keep a copy elsewhere."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Waybill work offline?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Logging receipts, updating balances, and computing the settlement plan all work without a connection. The next time you are online, your data is still there."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which currencies does Waybill support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "USD, EUR, GBP, CAD, and JPY. Pick one per trip and every receipt in that trip uses it."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does the minimum-transfer settlement work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "After every receipt and every recorded payment, Waybill nets each person's balance and computes the smallest set of direct person-to-person payments that brings everyone to zero. For groups of up to 12 people the result is provably optimal; larger groups get the best practical set."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I settle up gradually instead of all at once?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Mark each transfer as paid or leave it pending. Balances and the remaining plan update every time a payment is recorded."
+            }
+          }
+        ]
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!--
+      CTA links point to /app/ — server.js (Express) serves the built SPA there.
+      If you host this folder on its own (any static host), replace /app/ with
+      the live URL of the app.
+    -->
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="wordmark" href="#top" aria-label="Waybill home">
+          <span class="wordmark-mark" aria-hidden="true"></span>
+          Waybill
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#calculator">Try it</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <a class="btn btn-primary header-cta js-app" href="/app/">Open the app</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ================= HERO ================= -->
+      <section class="hero" id="top">
+        <div class="hero-bg" aria-hidden="true">
+          <canvas id="hero-canvas"></canvas>
+        </div>
+        <div class="container hero-content">
+          <p class="hero-kicker">Group trip finance, finally</p>
+          <h1>
+            Split the trip.
+            <br />
+            Settle up without the awkward math.
+          </h1>
+          <p class="hero-sub">
+            Waybill tracks every shared receipt — lodging, meals, transit —
+            shows who is ahead and who is behind, and computes the
+            <strong>fewest direct transfers</strong> to settle everyone up.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary js-app" href="/app/">Open the app</a>
+            <a class="btn btn-ghost" href="#how">See how it works</a>
+          </div>
+          <ul class="hero-trust" aria-label="Waybill guarantees">
+            <li><span aria-hidden="true">✓</span> No sign-up</li>
+            <li><span aria-hidden="true">✓</span> Works offline</li>
+            <li><span aria-hidden="true">✓</span> Data stays on your device</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= HOW IT WORKS ================= -->
+      <section class="section" id="how">
+        <div class="container">
+          <p class="eyebrow">How it works</p>
+          <h2>From “who paid?” to settled, in three steps</h2>
+          <div class="steps">
+            <article class="step">
+              <p class="step-num" aria-hidden="true">01</p>
+              <h3>Create the trip</h3>
+              <p>
+                Name it, add every traveler, and pick a currency. That's the
+                whole setup — nothing else to configure.
+              </p>
+            </article>
+            <article class="step">
+              <p class="step-num" aria-hidden="true">02</p>
+              <h3>Log receipts as they happen</h3>
+              <p>
+                For each shared cost, tick exactly who was in on it and split
+                it equally or by exact amounts. Solo meals never dilute the
+                group tab.
+              </p>
+            </article>
+            <article class="step">
+              <p class="step-num" aria-hidden="true">03</p>
+              <h3>Settle up in one go</h3>
+              <p>
+                Waybill works out the minimum number of direct payments to
+                bring every balance to zero — then you mark them paid as
+                money moves.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SCREENSHOTS ================= -->
+      <section class="section section-tint" id="screens">
+        <div class="container">
+          <p class="eyebrow">See it in action</p>
+          <h2>The whole trip, at a glance</h2>
+          <div class="screens-grid">
+            <figure class="screen-card">
+              <img
+                src="./assets/shot-overview.png"
+                alt="Waybill trip overview: total spend of $2,429.50 across 7 receipts, spend by category bar, live per-person balances, and the minimum transfers to settle"
+                width="1280"
+                height="800"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong>Overview</strong> — spend, balances, and the transfer
+                plan, all on one screen.
+              </figcaption>
+            </figure>
+            <figure class="screen-card">
+              <img
+                src="./assets/shot-travelers.png"
+                alt="Waybill travelers table: five travelers with paid totals, fair shares, and live net balances — green for gets back, red for owes"
+                width="1280"
+                height="800"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong>Travelers</strong> — who's ahead, who's behind, live.
+              </figcaption>
+            </figure>
+            <figure class="screen-card">
+              <img
+                src="./assets/shot-receipts.png"
+                alt="Waybill add-receipt form: description, amount, category, payer, date, and a checklist of who participated with equal or exact-amount splits"
+                width="1280"
+                height="800"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong>Receipts</strong> — pick exactly who shared the cost.
+              </figcaption>
+            </figure>
+            <figure class="screen-card">
+              <img
+                src="./assets/shot-settle.png"
+                alt="Waybill settlement plan: four pending transfers with amounts and a mark-paid button on each, above a section for recorded payments"
+                width="1280"
+                height="800"
+                loading="lazy"
+              />
+              <figcaption>
+                <strong>Settle up</strong> — the fewest transfers, markable
+                one by one.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FEATURES ================= -->
+      <section class="section" id="features">
+        <div class="container">
+          <p class="eyebrow">Features</p>
+          <h2>Built for real group travel</h2>
+          <div class="feature-grid">
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+              <h3>Only count who was in on it</h3>
+              <p>
+                Every receipt has its own participant list. The two who
+                grabbed the late-night ramen don't ride the hotel bill.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 8.5 12 12l-2.5 3.5"/><path d="M14.5 8.5 12 12l2.5 3.5"/></svg>
+              </span>
+              <h3>Equal or exact amounts</h3>
+              <p>
+                Split evenly in one tap, or type precise shares when the bill
+                isn't fair-and-square.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 20h10"/><path d="M12 3v17"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
+              </span>
+              <h3>Live per-person balances</h3>
+              <p>
+                Every receipt updates everyone's balance instantly — ahead,
+                behind, or settled, always accurate to the cent.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
+              </span>
+              <h3>Fewest transfers, provably</h3>
+              <p>
+                Up to 12 people, Waybill settles with the minimum number of
+                direct payments — no one chasing the whole group.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+              </span>
+              <h3>Mark transfers paid</h3>
+              <p>
+                As money actually moves, tick each transfer. Balances follow
+                reality, not intentions.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              </span>
+              <h3>Copy the summary or export CSV</h3>
+              <p>
+                Paste a clean settlement summary into the group chat, or take
+                the whole trip out as a spreadsheet.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+              </span>
+              <h3>Five currencies</h3>
+              <p>
+                USD, EUR, GBP, CAD, and JPY — set one per trip and it just
+                works.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              <h3>No account, no cloud</h3>
+              <p>
+                Trips live in your browser. Nothing uploads, so it works in
+                airplane mode — exactly when you're on the trip.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CALCULATOR DEMO ================= -->
+      <section class="section section-tint" id="calculator">
+        <div class="container">
+          <p class="eyebrow">Try the math</p>
+          <h2>Feel the split before you travel</h2>
+          <p class="section-lede">
+            A live preview of Waybill's split engine — the same cent-exact math
+            the app runs. Type an amount, pick who's in on it, watch the
+            shares land.
+          </p>
+
+          <div class="calc" role="group" aria-label="Split calculator demo">
+            <div class="calc-panel">
+              <label class="field" for="calc-amount">
+                <span class="field-label">Receipt amount</span>
+                <span class="field-affix">$</span>
+                <input
+                  id="calc-amount"
+                  type="text"
+                  inputmode="decimal"
+                  value="124.51"
+                  autocomplete="off"
+                  aria-describedby="calc-amount-help"
+                />
+                <span class="field-hint" id="calc-amount-help">
+                  Decimal, up to two places
+                </span>
+              </label>
+
+              <label class="field" for="calc-payer">
+                <span class="field-label">Paid by</span>
+                <select id="calc-payer">
+                  <option value="noah" selected>Noah Brooks</option>
+                  <option value="maya">Maya Chen</option>
+                  <option value="kenji">Kenji Sato</option>
+                  <option value="elena">Elena Morales</option>
+                  <option value="tessa">Tessa Lind</option>
+                </select>
+              </label>
+
+              <fieldset class="calc-participants">
+                <legend class="field-label">Who was in on it</legend>
+                <label class="participant" style="--avatar:#1D4ED8">
+                  <input type="checkbox" data-p="maya" checked />
+                  <span class="avatar" aria-hidden="true">MC</span>
+                  <span>Maya Chen</span>
+                </label>
+                <label class="participant" style="--avatar:#0F766E">
+                  <input type="checkbox" data-p="kenji" checked />
+                  <span class="avatar" aria-hidden="true">KS</span>
+                  <span>Kenji Sato</span>
+                </label>
+                <label class="participant" style="--avatar:#B45309">
+                  <input type="checkbox" data-p="elena" checked />
+                  <span class="avatar" aria-hidden="true">EM</span>
+                  <span>Elena Morales</span>
+                </label>
+                <label class="participant" style="--avatar:#6D28D9">
+                  <input type="checkbox" data-p="noah" checked />
+                  <span class="avatar" aria-hidden="true">NB</span>
+                  <span>Noah Brooks</span>
+                </label>
+                <label class="participant" style="--avatar:#BE123C">
+                  <input type="checkbox" data-p="tessa" checked />
+                  <span class="avatar" aria-hidden="true">TL</span>
+                  <span>Tessa Lind</span>
+                </label>
+              </fieldset>
+
+              <div class="calc-mode" role="group" aria-label="Split mode">
+                <label class="mode-pill">
+                  <input type="radio" name="calc-mode" value="equal" checked />
+                  Equal split
+                </label>
+                <label class="mode-pill">
+                  <input type="radio" name="calc-mode" value="exact" />
+                  Exact amounts
+                </label>
+              </div>
+
+              <div class="calc-exact" id="calc-exact" hidden>
+                <p class="field-label">Exact share per person</p>
+                <div class="calc-exact-grid">
+                  <label><span>MC</span><input data-exact="maya" inputmode="decimal" placeholder="0.00" /></label>
+                  <label><span>KS</span><input data-exact="kenji" inputmode="decimal" placeholder="0.00" /></label>
+                  <label><span>EM</span><input data-exact="elena" inputmode="decimal" placeholder="0.00" /></label>
+                  <label><span>NB</span><input data-exact="noah" inputmode="decimal" placeholder="0.00" /></label>
+                  <label><span>TL</span><input data-exact="tessa" inputmode="decimal" placeholder="0.00" /></label>
+                </div>
+                <p class="calc-exact-sum" id="calc-exact-sum" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <div class="calc-panel calc-output" id="calc-output" aria-live="polite">
+              <div class="calc-output-head">
+                <h3>Each person's share</h3>
+                <span class="calc-count" id="calc-count">0 transfers</span>
+              </div>
+              <ul class="calc-shares" id="calc-shares"></ul>
+              <p class="calc-note" id="calc-note"></p>
+              <p class="calc-warning" id="calc-warning" hidden>
+                <strong id="calc-warning-text"></strong>
+              </p>
+              <noscript>
+                <p class="field-hint">
+                  This demo needs JavaScript — the full app, though, does not.
+                </p>
+              </noscript>
+            </div>
+          </div>
+          <p class="calc-footnote">
+            On a real trip, Waybill merges balances across <em>all</em>
+            receipts and finds the fewest transfers for the whole group.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= FAQ ================= -->
+      <section class="section" id="faq">
+        <div class="container container-narrow">
+          <p class="eyebrow">FAQ</p>
+          <h2>Questions, answered</h2>
+          <div class="faq">
+            <details class="faq-item">
+              <summary>How much does Waybill cost?</summary>
+              <p>
+                Waybill is free to use. There is no sign-up, no account, and
+                no card required — open it, start a trip, and go.
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>Where is my trip data stored?</summary>
+              <p>
+                On your device, in your browser. Waybill does not send trip
+                data to any server. You can export any trip as a CSV to keep
+                a copy elsewhere.
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>Does Waybill work offline?</summary>
+              <p>
+                Yes. Logging receipts, updating balances, and computing the
+                settlement plan all work without a connection. The next time
+                you are online, your data is still there.
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>Which currencies does Waybill support?</summary>
+              <p>USD, EUR, GBP, CAD, and JPY. Pick one per trip.</p>
+            </details>
+            <details class="faq-item">
+              <summary>How does the minimum-transfer settlement work?</summary>
+              <p>
+                After every receipt and every recorded payment, Waybill nets
+                each person's balance and computes the smallest set of direct
+                person-to-person payments that brings everyone to zero. For
+                groups of up to 12 people the result is provably optimal;
+                larger groups get the best practical set.
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>Can I settle up gradually instead of all at once?</summary>
+              <p>
+                Yes. Mark each transfer as paid or leave it pending. Balances
+                and the remaining plan update every time a payment is
+                recorded.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= CTA BAND ================= -->
+      <section class="cta-band">
+        <div class="container cta-inner">
+          <div>
+            <h2>Stop doing trip math in a group chat</h2>
+            <p>
+              Open Waybill, add your crew, and let the receipts handle
+              themselves.
+            </p>
+          </div>
+          <a class="btn btn-invert js-app" href="/app/">Open the app</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p class="footer-wordmark">Waybill</p>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#calculator">Try it</a>
+          <a href="#faq">FAQ</a>
+          <a class="js-app" href="/app/">Open the app</a>
+        </nav>
+        <p class="footer-fine">
+          © 2026 Waybill · Your trip data never leaves your device.
+        </p>
+      </div>
+    </footer>
+
+    <script src="./calculator.js" defer></script>
+    <script type="module" src="./hero-three.js"></script>
+  </body>
+</html>
