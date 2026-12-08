@@ -60,7 +60,7 @@ jobs:
         run: |
           SHORT_SHA="${GITHUB_SHA::7}"
           gh release create "build-${{ github.run_number }}" waybill-site.zip \
-            --title "Build #${{ github.run_number }} ($SHORT_SHA)" \
+            --title "WayBill" \
             --notes "Automated build from commit $GITHUB_SHA" \
             --latest
 
