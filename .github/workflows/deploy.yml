@@ -1,8 +1,9 @@
-name: Deploy to GitHub Pages
+name: Build and Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
@@ -21,32 +22,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build SPA
-        run: npm run build
+      - name: Build Vite SPA
+        run: npx vite build --base=/WayBill/app/
 
-      - name: Assemble Pages site (site/ at root, dist/ under /app/)
+      - name: Assemble static site
         run: |
-          rm -rf _publish
-          mkdir -p _publish/app
-          cp -r site/. _publish/
-          cp -r dist/. _publish/app/
-          # SPA deep-link fallback: serve the SPA shell for undefined routes
-          cp dist/index.html _publish/404.html
-          touch _publish/.nojekyll
+          mkdir -p _site/app
+          cp -r site/. _site/
+          cp -r dist/. _site/app/
+          sed -i 's|href="/app/"|href="./app/"|g' _site/index.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _publish
+          path: _site
 
   deploy:
     environment:
