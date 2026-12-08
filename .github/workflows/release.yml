@@ -125,8 +125,13 @@ jobs:
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.3.13750724
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;27.3.13750724"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -la "$ANDROID_HOME"
+          ls -la "$ANDROID_HOME/cmdline-tools" || echo "NO CMDLINE TOOLS DIR"
+          ls -la "$ANDROID_HOME/ndk" || echo "NO NDK DIR"
+          test -d "$ANDROID_HOME" && echo "SDK_DIR_OK"
+          test -d "$ANDROID_HOME/cmdline-tools/latest/bin" && echo "CMDTOOLS_OK"
+          test -d "$ANDROID_HOME/ndk/27.3.13750724" && echo "NDK_OK"
       - run: npx tauri android init --ci
       - run: npm run tauri:android:build -- --apk
       - name: Upload Android APK to release
