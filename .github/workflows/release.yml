@@ -118,11 +118,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: '11076708'
-          accept-android-sdk-licenses: true
-          packages: "platform-tools platforms;android-37 build-tools;37.0.0 ndk;27.0.12077973"
+        run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;27.0.12077973"
       - run: npx tauri android init --ci
       - run: npm run tauri:android:build -- --apk
       - name: Upload Android APK to release
