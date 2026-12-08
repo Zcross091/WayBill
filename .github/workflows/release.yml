@@ -1,0 +1,140 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Builds the marketing site + SPA archive and publishes it to GitHub Releases.
+  build-site:
+    name: Build website archive
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx vite build --base=/WayBill/app/
+      - run: |
+          mkdir -p _site/app
+          cp -r site/. _site/
+          cp -r dist/. _site/app/
+          sed -i 's|href="/app/"|href="./app/"|g' _site/index.html
+          cp dist/index.html _site/404.html
+          touch _site/.nojekyll
+          zip -r waybill-site.zip _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" waybill-site.zip --title "WayBill" --notes "Automated build from commit $GITHUB_SHA" --latest
+          fi
+          gh release upload "$TAG" waybill-site.zip --clobber
+
+  # Windows desktop app (NSIS installer + MSI) -> attached to the release.
+  build-windows:
+    name: Build Windows App
+    needs: build-site
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm run tauri:build -- --no-sign
+      - name: Upload Windows bundles to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release upload "$TAG" src-tauri/target/release/bundle/nsis/* src-tauri/target/release/bundle/msi/* --clobber
+
+  # macOS desktop app (app bundle + DMG) -> attached to the release.
+  build-macos:
+    name: Build macOS App
+    needs: build-site
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - run: npm run tauri:build -- --target aarch64-apple-darwin --no-sign
+      - name: Upload macOS bundles to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release upload "$TAG" src-tauri/target/release/bundle/macos/*.dmg --clobber
+
+  # Android APK -> attached to the release.
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Set up Android SDK
+        run: |
+          sudo mkdir -p /opt/android-sdk
+          sudo curl -sSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          sudo python3 -c "import zipfile;zipfile.ZipFile('/tmp/cmdtools.zip').extractall('/opt/android-sdk/cmdline-tools')"
+          sudo mkdir -p /opt/android-sdk/cmdline-tools/latest
+          sudo cp -r /opt/android-sdk/cmdline-tools/cmdline-tools/. /opt/android-sdk/cmdline-tools/latest/
+          sudo chmod +x /opt/android-sdk/cmdline-tools/latest/bin/*
+          export ANDROID_HOME=/opt/android-sdk
+          yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
+          /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager \
+            "platform-tools" \
+            "platforms;android-37" \
+            "build-tools;37.0.0" \
+            "ndk;27.0.12077973"
+      - run: npx tauri android init --ci
+      - run: npm run tauri:android:build -- --apk
+      - name: Upload Android APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release upload "$TAG" $(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk") --clobber

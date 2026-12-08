@@ -4,11 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, mode }) => {
   return {
     // Serve the built SPA under /app so the marketing site at / can mount it.
     // Dev keeps base '/' so `npm run dev` is unaffected.
-    base: command === 'serve' ? '/' : '/app/',
+    // Tauri builds (vite build --mode tauri) use base '/' since the app is served
+    // from the Tauri webview root, not a sub-path.
+    base: command === 'serve' || mode === 'tauri' ? '/' : '/app/',
     plugins: [
       react(),
       tailwindcss(),
