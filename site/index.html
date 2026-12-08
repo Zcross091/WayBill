@@ -128,7 +128,6 @@
         <nav class="site-nav" aria-label="Primary">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
-          <a href="#calculator">Try it</a>
           <a href="#faq">FAQ</a>
         </nav>
         <a class="btn btn-primary header-cta js-app" href="/app/">Open the app</a>
@@ -351,123 +350,6 @@
         </div>
       </section>
 
-      <!-- ================= CALCULATOR DEMO ================= -->
-      <section class="section section-tint" id="calculator">
-        <div class="container">
-          <p class="eyebrow">Try the math</p>
-          <h2>Feel the split before you travel</h2>
-          <p class="section-lede">
-            A live preview of Waybill's split engine — the same cent-exact math
-            the app runs. Type an amount, pick who's in on it, watch the
-            shares land.
-          </p>
-
-          <div class="calc" role="group" aria-label="Split calculator demo">
-            <div class="calc-panel">
-              <label class="field" for="calc-amount">
-                <span class="field-label">Receipt amount</span>
-                <span class="field-affix">$</span>
-                <input
-                  id="calc-amount"
-                  type="text"
-                  inputmode="decimal"
-                  value="124.51"
-                  autocomplete="off"
-                  aria-describedby="calc-amount-help"
-                />
-                <span class="field-hint" id="calc-amount-help">
-                  Decimal, up to two places
-                </span>
-              </label>
-
-              <label class="field" for="calc-payer">
-                <span class="field-label">Paid by</span>
-                <select id="calc-payer">
-                  <option value="noah" selected>Noah Brooks</option>
-                  <option value="maya">Maya Chen</option>
-                  <option value="kenji">Kenji Sato</option>
-                  <option value="elena">Elena Morales</option>
-                  <option value="tessa">Tessa Lind</option>
-                </select>
-              </label>
-
-              <fieldset class="calc-participants">
-                <legend class="field-label">Who was in on it</legend>
-                <label class="participant" style="--avatar:#1D4ED8">
-                  <input type="checkbox" data-p="maya" checked />
-                  <span class="avatar" aria-hidden="true">MC</span>
-                  <span>Maya Chen</span>
-                </label>
-                <label class="participant" style="--avatar:#0F766E">
-                  <input type="checkbox" data-p="kenji" checked />
-                  <span class="avatar" aria-hidden="true">KS</span>
-                  <span>Kenji Sato</span>
-                </label>
-                <label class="participant" style="--avatar:#B45309">
-                  <input type="checkbox" data-p="elena" checked />
-                  <span class="avatar" aria-hidden="true">EM</span>
-                  <span>Elena Morales</span>
-                </label>
-                <label class="participant" style="--avatar:#6D28D9">
-                  <input type="checkbox" data-p="noah" checked />
-                  <span class="avatar" aria-hidden="true">NB</span>
-                  <span>Noah Brooks</span>
-                </label>
-                <label class="participant" style="--avatar:#BE123C">
-                  <input type="checkbox" data-p="tessa" checked />
-                  <span class="avatar" aria-hidden="true">TL</span>
-                  <span>Tessa Lind</span>
-                </label>
-              </fieldset>
-
-              <div class="calc-mode" role="group" aria-label="Split mode">
-                <label class="mode-pill">
-                  <input type="radio" name="calc-mode" value="equal" checked />
-                  Equal split
-                </label>
-                <label class="mode-pill">
-                  <input type="radio" name="calc-mode" value="exact" />
-                  Exact amounts
-                </label>
-              </div>
-
-              <div class="calc-exact" id="calc-exact" hidden>
-                <p class="field-label">Exact share per person</p>
-                <div class="calc-exact-grid">
-                  <label><span>MC</span><input data-exact="maya" inputmode="decimal" placeholder="0.00" /></label>
-                  <label><span>KS</span><input data-exact="kenji" inputmode="decimal" placeholder="0.00" /></label>
-                  <label><span>EM</span><input data-exact="elena" inputmode="decimal" placeholder="0.00" /></label>
-                  <label><span>NB</span><input data-exact="noah" inputmode="decimal" placeholder="0.00" /></label>
-                  <label><span>TL</span><input data-exact="tessa" inputmode="decimal" placeholder="0.00" /></label>
-                </div>
-                <p class="calc-exact-sum" id="calc-exact-sum" aria-live="polite"></p>
-              </div>
-            </div>
-
-            <div class="calc-panel calc-output" id="calc-output" aria-live="polite">
-              <div class="calc-output-head">
-                <h3>Each person's share</h3>
-                <span class="calc-count" id="calc-count">0 transfers</span>
-              </div>
-              <ul class="calc-shares" id="calc-shares"></ul>
-              <p class="calc-note" id="calc-note"></p>
-              <p class="calc-warning" id="calc-warning" hidden>
-                <strong id="calc-warning-text"></strong>
-              </p>
-              <noscript>
-                <p class="field-hint">
-                  This demo needs JavaScript — the full app, though, does not.
-                </p>
-              </noscript>
-            </div>
-          </div>
-          <p class="calc-footnote">
-            On a real trip, Waybill merges balances across <em>all</em>
-            receipts and finds the fewest transfers for the whole group.
-          </p>
-        </div>
-      </section>
-
       <!-- ================= FAQ ================= -->
       <section class="section" id="faq">
         <div class="container container-narrow">
@@ -544,7 +426,6 @@
         <nav class="footer-nav" aria-label="Footer">
           <a href="#how">How it works</a>
           <a href="#features">Features</a>
-          <a href="#calculator">Try it</a>
           <a href="#faq">FAQ</a>
           <a class="js-app" href="/app/">Open the app</a>
         </nav>
@@ -554,7 +435,6 @@
       </div>
     </footer>
 
-    <script src="./calculator.js" defer></script>
     <script type="module" src="./hero-three.js"></script>
   </body>
 </html>
