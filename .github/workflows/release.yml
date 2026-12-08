@@ -98,7 +98,9 @@ jobs:
         shell: bash
         run: |
           TAG="build-${{ github.run_number }}"
-          gh release upload "$TAG" src-tauri/target/release/bundle/macos/*.dmg --clobber
+          DMG_PATH=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -type f -name "*.dmg" | head -n 1)
+          echo "DMG_PATH=$DMG_PATH"
+          gh release upload "$TAG" "$DMG_PATH" --clobber
 
   # Android APK -> attached to the release.
   build-android:
