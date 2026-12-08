@@ -100,6 +100,34 @@ All asset photos live in [`site/assets/`](./site/assets/).
 
 ## Installation
 
+### Native app (Windows / macOS / Android)
+
+Download the latest installer / APK from the [GitHub Releases page](https://github.com/Zcross091/WayBill/releases/latest):
+
+| Platform | File | What it is |
+|---|---|---|
+| Windows | `WayBill_<version>_x64-setup.exe` (or `.msi`) | NSIS / WiX installer — run and install |
+| macOS | `WayBill_<version>_aarch64.dmg` | Drag the app to Applications |
+| Android | `waybill_<version>_arm64.apk` (or from `src-tauri/gen/android`) | Sideloaded APK — enable "Install from unknown sources" |
+
+The native builds are produced automatically by the [Release workflow](.github/workflows/release.yml) on every push to `main`.
+
+<details>
+<summary>Build the native apps yourself</summary>
+
+```bash
+# Prerequisites: Rust (rustup), Node.js, and for Android: JDK 17 + Android SDK/NDK
+
+npm run tauri:build        # Windows / macOS / Linux desktop (app + installer)
+npm run tauri:build -- --target aarch64-apple-darwin --no-sign   # macOS (Apple Silicon)
+npm run tauri:android:build -- --apk    # Android APK
+npm run tauri:android:dev              # Run on a connected Android device
+```
+
+</details>
+
+### Web app (no install)
+
 ```bash
 # Clone the repo
 git clone https://github.com/Zcross091/WayBill.git
@@ -124,9 +152,16 @@ Available scripts:
 |---|---|
 | `npm run dev` | Start Vite dev server on port 3000 |
 | `npm run build` | Build the SPA to `dist/` (base `/app/`) |
+| `npm run build:tauri` | Build the SPA the way Tauri expects (base `/`) |
 | `npm run preview` | Preview the production build |
 | `npm run clean` | Remove `dist/` |
 | `npm run lint` | Type-check with `tsc --noEmit` |
+| `npm run tauri` | Run the Tauri CLI (dev / build / android / ios) |
+| `npm run tauri:dev` | Run the desktop app in dev mode |
+| `npm run tauri:build` | Build the desktop app (Windows / macOS / Linux) |
+| `npm run tauri:android` | Run the Tauri CLI for Android (`dev`, `build`, `run`) |
+| `npm run tauri:android:build` | Build the Android APK (`-- --apk`) |
+| `npm run tauri:android:dev` | Run on a connected Android device |
 
 Environment: copy `.env.example` to `.env` and set `GEMINI_API_KEY` / `APP_URL` if you use AI features. `.env` is gitignored — never commit real secrets.
 

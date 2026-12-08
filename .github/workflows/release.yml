@@ -116,20 +116,11 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
       - name: Set up Android SDK
-        run: |
-          sudo mkdir -p /opt/android-sdk
-          sudo curl -sSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          sudo python3 -c "import zipfile;zipfile.ZipFile('/tmp/cmdtools.zip').extractall('/opt/android-sdk/cmdline-tools')"
-          sudo mkdir -p /opt/android-sdk/cmdline-tools/latest
-          sudo cp -r /opt/android-sdk/cmdline-tools/cmdline-tools/. /opt/android-sdk/cmdline-tools/latest/
-          sudo chmod +x /opt/android-sdk/cmdline-tools/latest/bin/*
-          export ANDROID_HOME=/opt/android-sdk
-          yes | /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null
-          /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager \
-            "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0" \
-            "ndk;27.0.12077973"
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '11076708'
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-37 build-tools;37.0.0 ndk;27.0.12077973"
       - run: npx tauri android init --ci
       - run: npm run tauri:android:build -- --apk
       - name: Upload Android APK to release
