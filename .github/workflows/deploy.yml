@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -50,6 +50,19 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+      - name: Package build archive
+        run: zip -r waybill-site.zip _site
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          gh release create "build-${{ github.run_number }}" waybill-site.zip \
+            --title "Build #${{ github.run_number }} ($SHORT_SHA)" \
+            --notes "Automated build from commit $GITHUB_SHA" \
+            --latest
 
   deploy:
     environment:
