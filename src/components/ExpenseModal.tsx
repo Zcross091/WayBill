@@ -10,19 +10,24 @@ import type {
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
+  CURRENCY_CODES,
   CURRENCY_META,
-  formatCentsForInput,
+  convertMinorUnits,
+  formatMinorForInput,
   formatMoney,
-  parseAmountToCents,
-  parseNonNegativeToCents,
+  getCrossRate,
+  parseAmountToMinor,
+  parseNonNegativeToMinor,
 } from '../utils/format';
-import { computeExpenseShares } from '../utils/settlement';
+import { computeExpenseBaseBreakdown } from '../utils/settlement';
 
 interface ExpenseModalProps {
   open: boolean;
-  currency: CurrencyCode;
+  baseCurrency: CurrencyCode;
+  exchangeRates: Record<CurrencyCode, number>;
   travelers: Traveler[];
   editingExpense: Expense | null;
+  hasRecordedSettlements: boolean;
   onClose: () => void;
   onSave: (expenseData: Omit<Expense, 'id'>, existingId?: string) => void;
 }
@@ -37,14 +42,19 @@ function getTodayIso(): string {
 
 export function ExpenseModal({
   open,
-  currency,
+  baseCurrency,
+  exchangeRates,
   travelers,
   editingExpense,
+  hasRecordedSettlements,
   onClose,
   onSave,
 }: ExpenseModalProps) {
   const [title, setTitle] = useState('');
+  const [receiptCurrency, setReceiptCurrency] =
+    useState<CurrencyCode>(baseCurrency);
   const [amountInput, setAmountInput] = useState('');
+  const [customFxInput, setCustomFxInput] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('meals');
   const [paidById, setPaidById] = useState('');
   const [date, setDate] = useState(getTodayIso());
@@ -59,7 +69,15 @@ export function ExpenseModal({
 
     if (editingExpense) {
       setTitle(editingExpense.title);
-      setAmountInput(formatCentsForInput(editingExpense.amountCents));
+      setReceiptCurrency(editingExpense.currency);
+      setAmountInput(
+        formatMinorForInput(editingExpense.amountMinor, editingExpense.currency)
+      );
+      setCustomFxInput(
+        editingExpense.fxRateOverride
+          ? String(editingExpense.fxRateOverride)
+          : ''
+      );
       setCategory(editingExpense.category);
       setPaidById(editingExpense.paidById);
       setDate(editingExpense.date);
@@ -68,22 +86,39 @@ export function ExpenseModal({
       setParticipantIds(editingExpense.participantIds);
 
       const initialExact: Record<string, string> = {};
-      if (editingExpense.splitMode === 'exact' && editingExpense.exactSharesCents) {
+      if (
+        editingExpense.splitMode === 'exact' &&
+        editingExpense.exactSharesMinor
+      ) {
         for (const t of travelers) {
-          const val = editingExpense.exactSharesCents[t.id];
-          initialExact[t.id] = val !== undefined ? formatCentsForInput(val) : '';
+          const val = editingExpense.exactSharesMinor[t.id];
+          initialExact[t.id] =
+            val !== undefined
+              ? formatMinorForInput(val, editingExpense.currency)
+              : '';
         }
       } else {
-        const shares = computeExpenseShares(editingExpense);
+        const { originalSharesMinor } = computeExpenseBaseBreakdown(
+          editingExpense,
+          baseCurrency,
+          exchangeRates
+        );
         for (const t of travelers) {
           initialExact[t.id] =
-            shares[t.id] !== undefined ? formatCentsForInput(shares[t.id]) : '';
+            originalSharesMinor[t.id] !== undefined
+              ? formatMinorForInput(
+                  originalSharesMinor[t.id],
+                  editingExpense.currency
+                )
+              : '';
         }
       }
       setExactInputs(initialExact);
     } else {
       setTitle('');
+      setReceiptCurrency(baseCurrency);
       setAmountInput('');
+      setCustomFxInput('');
       setCategory('meals');
       setPaidById(travelers[0]?.id ?? '');
       setDate(getTodayIso());
@@ -95,7 +130,7 @@ export function ExpenseModal({
       setExactInputs(blankExact);
     }
     setErrors({});
-  }, [open, editingExpense, travelers]);
+  }, [open, editingExpense, travelers, baseCurrency, exchangeRates]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,34 +141,89 @@ export function ExpenseModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  const parsedAmountCents = useMemo(
-    () => parseAmountToCents(amountInput),
-    [amountInput]
+  const parsedAmountMinor = useMemo(
+    () => parseAmountToMinor(amountInput, receiptCurrency),
+    [amountInput, receiptCurrency]
   );
 
-  // Live equal share preview
-  const previewShares = useMemo(() => {
-    if (!parsedAmountCents || participantIds.length === 0) return {};
-    return computeExpenseShares({
+  const isForeign = receiptCurrency !== baseCurrency;
+
+  const parsedCustomFx = useMemo(() => {
+    const trimmed = customFxInput.trim();
+    if (!trimmed) return undefined;
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }, [customFxInput]);
+
+  const effectiveRateToBase = useMemo(() => {
+    if (!isForeign) return 1;
+    if (typeof parsedCustomFx === 'number' && parsedCustomFx > 0) {
+      return parsedCustomFx;
+    }
+    return getCrossRate(receiptCurrency, baseCurrency, exchangeRates);
+  }, [isForeign, parsedCustomFx, receiptCurrency, baseCurrency, exchangeRates]);
+
+  const previewBreakdown = useMemo(() => {
+    if (!parsedAmountMinor || participantIds.length === 0) return null;
+    const tempExpense: Expense = {
       id: 'preview',
       title: title || 'Preview',
       category,
-      amountCents: parsedAmountCents,
+      currency: receiptCurrency,
+      amountMinor: parsedAmountMinor,
+      fxRateOverride:
+        isForeign && typeof parsedCustomFx === 'number'
+          ? parsedCustomFx
+          : undefined,
       paidById,
       participantIds,
       splitMode: 'equal',
       date,
-    });
-  }, [parsedAmountCents, participantIds, title, category, paidById, date]);
+    };
+    return computeExpenseBaseBreakdown(tempExpense, baseCurrency, exchangeRates);
+  }, [
+    parsedAmountMinor,
+    participantIds,
+    title,
+    category,
+    receiptCurrency,
+    isForeign,
+    parsedCustomFx,
+    paidById,
+    date,
+    baseCurrency,
+    exchangeRates,
+  ]);
 
-  const exactSumCents = useMemo(() => {
+  const previewConvertedTotal = useMemo(() => {
+    if (!parsedAmountMinor || !isForeign) return null;
+    return convertMinorUnits(
+      parsedAmountMinor,
+      receiptCurrency,
+      baseCurrency,
+      exchangeRates,
+      typeof parsedCustomFx === 'number' ? parsedCustomFx : undefined
+    );
+  }, [
+    parsedAmountMinor,
+    isForeign,
+    receiptCurrency,
+    baseCurrency,
+    exchangeRates,
+    parsedCustomFx,
+  ]);
+
+  const exactSumMinor = useMemo(() => {
     let total = 0;
     for (const id of participantIds) {
-      const val = parseNonNegativeToCents(exactInputs[id] ?? '');
+      const val = parseNonNegativeToMinor(
+        exactInputs[id] ?? '',
+        receiptCurrency
+      );
       if (val !== null) total += val;
     }
     return total;
-  }, [participantIds, exactInputs]);
+  }, [participantIds, exactInputs, receiptCurrency]);
 
   if (!open) return null;
 
@@ -146,23 +236,24 @@ export function ExpenseModal({
     }
   };
 
+  const handleCurrencyChange = (nextCurrency: CurrencyCode) => {
+    setReceiptCurrency(nextCurrency);
+    setCustomFxInput('');
+    if (errors.amount || errors.exact || errors.fx) {
+      setErrors((prev) => ({ ...prev, amount: '', exact: '', fx: '' }));
+    }
+  };
+
   const handleSplitModeChange = (nextMode: SplitMode) => {
     setSplitMode(nextMode);
-    if (nextMode === 'exact' && parsedAmountCents && participantIds.length > 0) {
-      const equalShares = computeExpenseShares({
-        id: 'seed_exact',
-        title: title || 'Seed',
-        category,
-        amountCents: parsedAmountCents,
-        paidById,
-        participantIds,
-        splitMode: 'equal',
-        date,
-      });
+    if (nextMode === 'exact' && previewBreakdown) {
       const seeded: Record<string, string> = { ...exactInputs };
       for (const id of participantIds) {
         if (!seeded[id]) {
-          seeded[id] = formatCentsForInput(equalShares[id] ?? 0);
+          seeded[id] = formatMinorForInput(
+            previewBreakdown.originalSharesMinor[id] ?? 0,
+            receiptCurrency
+          );
         }
       }
       setExactInputs(seeded);
@@ -181,9 +272,16 @@ export function ExpenseModal({
       nextErrors.title = 'Enter a short description for this receipt.';
     }
 
-    const totalCents = parseAmountToCents(amountInput);
-    if (!totalCents) {
-      nextErrors.amount = 'Enter a valid amount greater than zero.';
+    const totalMinor = parseAmountToMinor(amountInput, receiptCurrency);
+    if (!totalMinor) {
+      nextErrors.amount =
+        CURRENCY_META[receiptCurrency].decimals === 0
+          ? `Enter a whole-number ${receiptCurrency} amount greater than zero.`
+          : `Enter a valid ${receiptCurrency} amount greater than zero.`;
+    }
+
+    if (isForeign && customFxInput.trim() !== '' && parsedCustomFx === null) {
+      nextErrors.fx = 'Enter a valid positive exchange rate.';
     }
 
     if (!paidById) {
@@ -191,35 +289,42 @@ export function ExpenseModal({
     }
 
     if (participantIds.length === 0) {
-      nextErrors.participants = 'Select at least one traveler to split this receipt.';
+      nextErrors.participants =
+        'Select at least one traveler to split this receipt.';
     }
 
-    let exactSharesCents: Record<string, number> | undefined;
-    if (splitMode === 'exact' && totalCents && participantIds.length > 0) {
-      exactSharesCents = {};
+    let exactSharesMinor: Record<string, number> | undefined;
+    if (splitMode === 'exact' && totalMinor && participantIds.length > 0) {
+      exactSharesMinor = {};
       let sum = 0;
       let hasInvalid = false;
 
       for (const id of participantIds) {
-        const parsed = parseNonNegativeToCents(exactInputs[id] ?? '');
+        const parsed = parseNonNegativeToMinor(
+          exactInputs[id] ?? '',
+          receiptCurrency
+        );
         if (parsed === null) {
           hasInvalid = true;
         } else {
-          exactSharesCents[id] = parsed;
+          exactSharesMinor[id] = parsed;
           sum += parsed;
         }
       }
 
       if (hasInvalid) {
-        nextErrors.exact = 'Enter valid non-negative numbers for each exact share.';
-      } else if (sum !== totalCents) {
-        const diff = totalCents - sum;
+        nextErrors.exact = `Enter valid non-negative ${receiptCurrency} amounts for each share.`;
+      } else if (sum !== totalMinor) {
+        const diff = totalMinor - sum;
         nextErrors.exact =
           diff > 0
-            ? `Exact shares are ${formatMoney(diff, currency)} short of the receipt total.`
+            ? `Exact shares are ${formatMoney(
+                diff,
+                receiptCurrency
+              )} short of the receipt total.`
             : `Exact shares exceed the receipt total by ${formatMoney(
                 Math.abs(diff),
-                currency
+                receiptCurrency
               )}.`;
       }
     }
@@ -233,11 +338,16 @@ export function ExpenseModal({
       {
         title: trimmedTitle,
         category,
-        amountCents: totalCents!,
+        currency: receiptCurrency,
+        amountMinor: totalMinor!,
+        fxRateOverride:
+          isForeign && typeof parsedCustomFx === 'number'
+            ? parsedCustomFx
+            : undefined,
         paidById,
         participantIds,
         splitMode,
-        exactSharesCents: splitMode === 'exact' ? exactSharesCents : undefined,
+        exactSharesMinor: splitMode === 'exact' ? exactSharesMinor : undefined,
         date: date || getTodayIso(),
         note: note.trim() || undefined,
       },
@@ -246,7 +356,9 @@ export function ExpenseModal({
     onClose();
   };
 
-  const currencySymbol = CURRENCY_META[currency].symbol;
+  const receiptSymbol = CURRENCY_META[receiptCurrency].symbol;
+  const amountPlaceholder =
+    CURRENCY_META[receiptCurrency].decimals === 0 ? '0' : '0.00';
 
   return (
     <div
@@ -286,60 +398,97 @@ export function ExpenseModal({
           noValidate
           className="overflow-y-auto px-6 py-5 space-y-5"
         >
-          {/* Description & Amount */}
+          {editingExpense && hasRecordedSettlements && (
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              One or more transfers have already been marked paid. When you save
+              changes, you will be asked whether to adjust balances or reset
+              recorded payments.
+            </div>
+          )}
+
+          {/* Description */}
+          <div>
+            <label
+              htmlFor="expense-title"
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Receipt description
+            </label>
+            <input
+              id="expense-title"
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (errors.title) setErrors((p) => ({ ...p, title: '' }));
+              }}
+              placeholder="e.g. Kyoto Station Shinkansen"
+              aria-invalid={errors.title ? 'true' : undefined}
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
+            />
+            {errors.title && (
+              <p role="alert" className="mt-1 text-xs text-red-700">
+                {errors.title}
+              </p>
+            )}
+          </div>
+
+          {/* Currency & Total Amount */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-            <div className="sm:col-span-7">
+            <div className="sm:col-span-5">
               <label
-                htmlFor="expense-title"
+                htmlFor="expense-currency"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                Receipt description
+                Receipt currency
               </label>
-              <input
-                id="expense-title"
-                type="text"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  if (errors.title) setErrors((p) => ({ ...p, title: '' }));
-                }}
-                placeholder="e.g. Kyoto Station Shinkansen"
-                aria-invalid={errors.title ? 'true' : undefined}
-                className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
-              />
-              {errors.title && (
-                <p role="alert" className="mt-1 text-xs text-red-700">
-                  {errors.title}
-                </p>
-              )}
+              <select
+                id="expense-currency"
+                value={receiptCurrency}
+                onChange={(e) =>
+                  handleCurrencyChange(e.target.value as CurrencyCode)
+                }
+                className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
+              >
+                {CURRENCY_CODES.map((code) => (
+                  <option key={code} value={code}>
+                    {CURRENCY_META[code].label}
+                    {code === baseCurrency ? ' · Base' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <div className="sm:col-span-5">
+            <div className="sm:col-span-7">
               <label
                 htmlFor="expense-amount"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                Total amount ({currency})
+                Total amount ({receiptCurrency})
               </label>
               <div className="relative">
                 <span
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 font-mono pointer-events-none"
                   aria-hidden="true"
                 >
-                  {currencySymbol}
+                  {receiptSymbol}
                 </span>
                 <input
                   id="expense-amount"
                   type="text"
-                  inputMode="decimal"
+                  inputMode={
+                    CURRENCY_META[receiptCurrency].decimals === 0
+                      ? 'numeric'
+                      : 'decimal'
+                  }
                   value={amountInput}
                   onChange={(e) => {
                     setAmountInput(e.target.value);
                     if (errors.amount) setErrors((p) => ({ ...p, amount: '' }));
                   }}
-                  placeholder="0.00"
+                  placeholder={amountPlaceholder}
                   aria-invalid={errors.amount ? 'true' : undefined}
-                  className="w-full h-10 pl-8 pr-3 rounded-lg border border-slate-200 font-mono text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
+                  className="w-full h-10 pl-10 pr-3 rounded-lg border border-slate-200 font-mono text-sm text-slate-900 tabular-nums placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
                 />
               </div>
               {errors.amount && (
@@ -349,6 +498,58 @@ export function ExpenseModal({
               )}
             </div>
           </div>
+
+          {/* Foreign Currency Conversion Preview + Optional Custom FX Override */}
+          {isForeign && (
+            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-600">
+                  Converted to {baseCurrency} (1 {receiptCurrency} ={' '}
+                  <span className="font-mono tabular-nums text-slate-900">
+                    {Number(effectiveRateToBase.toFixed(5))} {baseCurrency}
+                  </span>
+                  )
+                </span>
+                <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                  {previewConvertedTotal !== null
+                    ? formatMoney(previewConvertedTotal, baseCurrency)
+                    : '—'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="expense-fx-override"
+                  className="text-xs text-slate-500"
+                >
+                  Custom FX rate override (optional)
+                </label>
+                <input
+                  id="expense-fx-override"
+                  type="text"
+                  inputMode="decimal"
+                  value={customFxInput}
+                  onChange={(e) => {
+                    setCustomFxInput(e.target.value);
+                    if (errors.fx) setErrors((p) => ({ ...p, fx: '' }));
+                  }}
+                  placeholder={Number(
+                    getCrossRate(
+                      receiptCurrency,
+                      baseCurrency,
+                      exchangeRates
+                    ).toFixed(5)
+                  ).toString()}
+                  className="w-32 h-8 px-2.5 rounded-md border border-slate-200 bg-white font-mono text-xs text-right tabular-nums text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none"
+                />
+              </div>
+              {errors.fx && (
+                <p role="alert" className="text-xs text-red-700">
+                  {errors.fx}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Category Segmented Picker */}
           <div>
@@ -427,7 +628,8 @@ export function ExpenseModal({
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <span className="text-xs font-medium text-slate-700">
-                  Who participated ({participantIds.length} of {travelers.length})
+                  Who participated ({participantIds.length} of {travelers.length}
+                  )
                 </span>
               </div>
 
@@ -486,6 +688,11 @@ export function ExpenseModal({
             <div className="border border-slate-200 rounded-lg divide-y divide-slate-200">
               {travelers.map((traveler) => {
                 const checked = participantIds.includes(traveler.id);
+                const origShare =
+                  previewBreakdown?.originalSharesMinor[traveler.id];
+                const baseShare =
+                  previewBreakdown?.baseSharesMinor[traveler.id];
+
                 return (
                   <div
                     key={traveler.id}
@@ -506,22 +713,37 @@ export function ExpenseModal({
                     </label>
 
                     {splitMode === 'equal' ? (
-                      <span className="font-mono text-xs text-slate-600 tabular-nums shrink-0">
-                        {checked && parsedAmountCents
-                          ? formatMoney(previewShares[traveler.id] ?? 0, currency)
-                          : '—'}
-                      </span>
+                      <div className="text-right font-mono text-xs tabular-nums shrink-0">
+                        {checked && origShare !== undefined ? (
+                          <>
+                            <span className="text-slate-700">
+                              {formatMoney(origShare, receiptCurrency)}
+                            </span>
+                            {isForeign && baseShare !== undefined && (
+                              <span className="text-slate-400 ml-1.5">
+                                ({formatMoney(baseShare, baseCurrency)})
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </div>
                     ) : (
-                      <div className="relative w-28 shrink-0">
+                      <div className="relative w-32 shrink-0">
                         <span
                           className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono pointer-events-none"
                           aria-hidden="true"
                         >
-                          {currencySymbol}
+                          {receiptSymbol}
                         </span>
                         <input
                           type="text"
-                          inputMode="decimal"
+                          inputMode={
+                            CURRENCY_META[receiptCurrency].decimals === 0
+                              ? 'numeric'
+                              : 'decimal'
+                          }
                           disabled={!checked}
                           aria-label={`Exact share for ${traveler.name}`}
                           value={checked ? exactInputs[traveler.id] ?? '' : ''}
@@ -535,8 +757,8 @@ export function ExpenseModal({
                               setErrors((p) => ({ ...p, exact: '' }));
                             }
                           }}
-                          placeholder="0.00"
-                          className="w-full h-8 pl-6 pr-2 rounded-md border border-slate-200 font-mono text-xs text-right tabular-nums text-slate-900 disabled:bg-slate-50 disabled:text-slate-400 focus:border-blue-700 focus:outline-none"
+                          placeholder={amountPlaceholder}
+                          className="w-full h-8 pl-8 pr-2 rounded-md border border-slate-200 font-mono text-xs text-right tabular-nums text-slate-900 disabled:bg-slate-50 disabled:text-slate-400 focus:border-blue-700 focus:outline-none"
                         />
                       </div>
                     )}
@@ -545,18 +767,25 @@ export function ExpenseModal({
               })}
             </div>
 
-            {splitMode === 'exact' && parsedAmountCents && (
+            {splitMode === 'equal' && parsedAmountMinor && participantIds.length > 1 && (
+              <p className="mt-1.5 text-xs text-slate-500">
+                Rounded to the smallest {receiptCurrency} unit with zero
+                unaccounted remainder (non-payers assigned extra unit first).
+              </p>
+            )}
+
+            {splitMode === 'exact' && parsedAmountMinor && (
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span className="text-slate-500">Assigned total</span>
                 <span
                   className={`font-mono tabular-nums font-medium ${
-                    exactSumCents === parsedAmountCents
+                    exactSumMinor === parsedAmountMinor
                       ? 'text-emerald-700'
                       : 'text-amber-700'
                   }`}
                 >
-                  {formatMoney(exactSumCents, currency)} /{' '}
-                  {formatMoney(parsedAmountCents, currency)}
+                  {formatMoney(exactSumMinor, receiptCurrency)} /{' '}
+                  {formatMoney(parsedAmountMinor, receiptCurrency)}
                 </span>
               </div>
             )}

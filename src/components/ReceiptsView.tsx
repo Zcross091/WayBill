@@ -11,16 +11,17 @@ import type { Expense, ExpenseCategory, Trip } from '../types/trip';
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
+  convertMinorUnits,
   formatMoney,
   formatShortDate,
 } from '../utils/format';
-import { computeExpenseShares } from '../utils/settlement';
+import { computeExpenseBaseBreakdown } from '../utils/settlement';
 
 interface ReceiptsViewProps {
   trip: Trip;
   onOpenAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
-  onDeleteExpense: (expenseId: string) => void;
+  onDeleteExpense: (expense: Expense) => void;
 }
 
 type CategoryFilter = 'all' | ExpenseCategory;
@@ -48,12 +49,15 @@ export function ReceiptsView({
           return false;
         }
         if (!q) return true;
-        const payerName = (travelerNameById.get(exp.paidById) ?? '').toLowerCase();
+        const payerName = (
+          travelerNameById.get(exp.paidById) ?? ''
+        ).toLowerCase();
         const participantNames = exp.participantIds
           .map((id) => (travelerNameById.get(id) ?? '').toLowerCase())
           .join(' ');
         return (
           exp.title.toLowerCase().includes(q) ||
+          exp.currency.toLowerCase().includes(q) ||
           (exp.note ?? '').toLowerCase().includes(q) ||
           payerName.includes(q) ||
           participantNames.includes(q)
@@ -62,8 +66,16 @@ export function ReceiptsView({
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [trip.expenses, categoryFilter, searchQuery, travelerNameById]);
 
-  const filteredTotalCents = filteredExpenses.reduce(
-    (sum, e) => sum + e.amountCents,
+  const filteredTotalBaseMinor = filteredExpenses.reduce(
+    (sum, e) =>
+      sum +
+      convertMinorUnits(
+        e.amountMinor,
+        e.currency,
+        trip.currency,
+        trip.exchangeRates,
+        e.fxRateOverride
+      ),
     0
   );
 
@@ -84,8 +96,9 @@ export function ReceiptsView({
             {trip.expenses.length === 1 ? 'receipt' : 'receipts'}
             <span aria-hidden="true"> · </span>
             <span className="font-mono tabular-nums text-slate-700 font-medium">
-              {formatMoney(filteredTotalCents, trip.currency)}
-            </span>
+              {formatMoney(filteredTotalBaseMinor, trip.currency)}
+            </span>{' '}
+            ({trip.currency})
           </p>
         </div>
       </div>
@@ -131,7 +144,7 @@ export function ReceiptsView({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search receipts or friends..."
+            placeholder="Search receipts, currency, or friends..."
             className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
           />
         </div>
@@ -144,8 +157,8 @@ export function ReceiptsView({
             No receipts added yet
           </h2>
           <p className="mt-1.5 text-sm text-slate-500 max-w-md mx-auto">
-            Log your first shared hotel, dinner, or transit ticket to start splitting
-            costs across the group.
+            Log your first shared hotel, dinner, or transit ticket to start
+            splitting costs across the group.
           </p>
           <button
             type="button"
@@ -180,7 +193,12 @@ export function ReceiptsView({
               const payerName =
                 travelerNameById.get(expense.paidById) ?? 'Unknown';
               const isExpanded = expandedId === expense.id;
-              const shares = computeExpenseShares(expense);
+              const isForeign = expense.currency !== trip.currency;
+              const breakdown = computeExpenseBaseBreakdown(
+                expense,
+                trip.currency,
+                trip.exchangeRates
+              );
               const splitCount = expense.participantIds.length;
 
               return (
@@ -201,7 +219,10 @@ export function ReceiptsView({
                         {isExpanded ? (
                           <ChevronDown className="h-4 w-4" aria-hidden="true" />
                         ) : (
-                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                          <ChevronRight
+                            className="h-4 w-4"
+                            aria-hidden="true"
+                          />
                         )}
                       </button>
 
@@ -219,19 +240,39 @@ export function ReceiptsView({
                           <span>
                             Split {splitCount}{' '}
                             {splitCount === 1 ? 'way' : 'ways'}
-                            {expense.splitMode === 'exact' ? ' (exact amounts)' : ''}
+                            {expense.splitMode === 'exact'
+                              ? ' (exact amounts)'
+                              : ''}
                           </span>
+                          {isForeign && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono">
+                                {expense.currency}
+                                {expense.fxRateOverride ? ' (custom FX)' : ''}
+                              </span>
+                            </>
+                          )}
                         </div>
                         {expense.note && (
-                          <p className="mt-1 text-xs text-slate-500">{expense.note}</p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {expense.note}
+                          </p>
                         )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                      <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                        {formatMoney(expense.amountCents, trip.currency)}
-                      </span>
+                      <div className="text-right">
+                        <div className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                          {formatMoney(breakdown.baseTotalMinor, trip.currency)}
+                        </div>
+                        {isForeign && (
+                          <div className="font-mono text-xs text-slate-500 tabular-nums">
+                            {formatMoney(expense.amountMinor, expense.currency)}
+                          </div>
+                        )}
+                      </div>
 
                       <div className="flex items-center gap-1">
                         <button
@@ -244,7 +285,7 @@ export function ReceiptsView({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDeleteExpense(expense.id)}
+                          onClick={() => onDeleteExpense(expense)}
                           aria-label={`Delete ${expense.title}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-700 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                         >
@@ -257,13 +298,28 @@ export function ReceiptsView({
                   {/* Expanded Per-Person Share Breakdown */}
                   {isExpanded && (
                     <div className="px-4 sm:px-6 pb-4 pl-14 sm:pl-16 border-t border-slate-100 bg-slate-50/60">
-                      <div className="pt-3 text-xs font-medium text-slate-500 mb-2">
-                        Per-person shares ({splitCount} participating)
+                      <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500 mb-2">
+                        <span>
+                          Per-person shares ({splitCount} participating · exact
+                          smallest-unit sum)
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-700">
+                          Total:{' '}
+                          {formatMoney(breakdown.baseTotalMinor, trip.currency)}
+                          {isForeign
+                            ? ` (${formatMoney(
+                                expense.amountMinor,
+                                expense.currency
+                              )})`
+                            : ''}
+                        </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
                         {expense.participantIds.map((pid) => {
                           const name = travelerNameById.get(pid) ?? 'Unknown';
-                          const shareCents = shares[pid] ?? 0;
+                          const baseShare = breakdown.baseSharesMinor[pid] ?? 0;
+                          const origShare =
+                            breakdown.originalSharesMinor[pid] ?? 0;
                           const isPayer = pid === expense.paidById;
                           return (
                             <div
@@ -275,7 +331,12 @@ export function ReceiptsView({
                                 {isPayer ? ' (payer)' : ''}
                               </span>
                               <span className="font-mono text-slate-900 tabular-nums shrink-0">
-                                {formatMoney(shareCents, trip.currency)}
+                                {formatMoney(baseShare, trip.currency)}
+                                {isForeign && (
+                                  <span className="text-slate-400 ml-1">
+                                    ({formatMoney(origShare, expense.currency)})
+                                  </span>
+                                )}
                               </span>
                             </div>
                           );

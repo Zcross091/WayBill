@@ -1,4 +1,12 @@
-export type CurrencyCode = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CAD';
+export type CurrencyCode =
+  | 'USD'
+  | 'EUR'
+  | 'GBP'
+  | 'JPY'
+  | 'CAD'
+  | 'CHF'
+  | 'AUD'
+  | 'MXN';
 
 export type ExpenseCategory = 'lodging' | 'meals' | 'transit' | 'other';
 
@@ -14,12 +22,17 @@ export interface Expense {
   id: string;
   title: string;
   category: ExpenseCategory;
-  amountCents: number;
+  /** Receipt currency (may differ from trip.currency on cross-border trips) */
+  currency: CurrencyCode;
+  /** Amount in the smallest unit of `currency` (e.g. cents for USD/EUR, whole yen for JPY) */
+  amountMinor: number;
+  /** Optional receipt-specific FX override: 1 unit of expense.currency = fxRateOverride units of trip.currency */
+  fxRateOverride?: number;
   paidById: string;
   participantIds: string[];
   splitMode: SplitMode;
-  /** Used when splitMode === 'exact'; maps participantId -> integer cents */
-  exactSharesCents?: Record<string, number>;
+  /** Used when splitMode === 'exact'; maps participantId -> integer minor units in `expense.currency` */
+  exactSharesMinor?: Record<string, number>;
   date: string; // YYYY-MM-DD
   note?: string;
 }
@@ -28,17 +41,28 @@ export interface RecordedSettlement {
   id: string;
   fromId: string;
   toId: string;
-  amountCents: number;
+  currency: CurrencyCode;
+  /** Amount paid in smallest unit of `currency` */
+  amountMinor: number;
   date: string;
 }
 
 export interface Trip {
   id: string;
   name: string;
+  /** Base / settlement currency in which balances and transfers are computed */
   currency: CurrencyCode;
+  /** Exchange rates expressed as currency units per 1 USD (USD is always 1) */
+  exchangeRates: Record<CurrencyCode, number>;
   travelers: Traveler[];
   expenses: Expense[];
   settlements: RecordedSettlement[];
+  /** Optional banner notice set when an expense is edited or deleted while settlements exist */
+  lastPostSettlementChange?: {
+    action: 'edited' | 'deleted';
+    expenseTitle: string;
+    timestamp: string;
+  } | null;
   createdAt: string;
 }
 
@@ -46,19 +70,19 @@ export interface PersonBalance {
   travelerId: string;
   name: string;
   color: string;
-  /** Total paid on receipts */
-  receiptsPaidCents: number;
-  /** Total fair share across all participated receipts */
-  totalShareCents: number;
-  /** Total settlement transfers sent */
-  settlementsSentCents: number;
-  /** Total settlement transfers received */
-  settlementsReceivedCents: number;
+  /** Total paid on receipts (converted to trip base currency minor units) */
+  receiptsPaidMinor: number;
+  /** Total fair share across participated receipts (trip base currency minor units) */
+  totalShareMinor: number;
+  /** Total settlement transfers sent (trip base currency minor units) */
+  settlementsSentMinor: number;
+  /** Total settlement transfers received (trip base currency minor units) */
+  settlementsReceivedMinor: number;
   /**
-   * Net balance after receipts AND recorded settlements:
+   * Net balance after receipts AND recorded settlements (trip base currency minor units):
    * Positive = gets back money; Negative = owes money; 0 = settled.
    */
-  netBalanceCents: number;
+  netBalanceMinor: number;
   /** Count of receipts this traveler participated in */
   expenseCount: number;
 }
@@ -68,23 +92,28 @@ export interface SettlementTransfer {
   fromName: string;
   toId: string;
   toName: string;
-  amountCents: number;
+  amountMinor: number;
+  /** True when a prior recorded settlement caused the sender to now owe a refund back */
+  isAdjustment?: boolean;
 }
 
 export interface CategorySummary {
   category: ExpenseCategory;
   label: string;
-  totalCents: number;
+  totalMinor: number;
   count: number;
   percentage: number;
 }
 
 export interface TripCalculation {
-  totalSpendCents: number;
+  baseCurrency: CurrencyCode;
+  totalSpendMinor: number;
   expenseCount: number;
-  averagePerPersonCents: number;
+  averagePerPersonMinor: number;
   balances: PersonBalance[];
   transfers: SettlementTransfer[];
   categories: CategorySummary[];
-  totalUnsettledCents: number;
+  totalUnsettledMinor: number;
+  /** Distinct currencies appearing across receipts in this trip */
+  usedCurrencies: CurrencyCode[];
 }

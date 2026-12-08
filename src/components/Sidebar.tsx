@@ -26,6 +26,7 @@ interface SidebarProps {
   onOpenNewTrip: () => void;
   onDeleteTrip: (tripId: string) => void;
   onChangeCurrency: (currency: CurrencyCode) => void;
+  onOpenExchangeRates: () => void;
 }
 
 export function Sidebar({
@@ -42,6 +43,7 @@ export function Sidebar({
   onOpenNewTrip,
   onDeleteTrip,
   onChangeCurrency,
+  onOpenExchangeRates,
 }: SidebarProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -200,13 +202,25 @@ export function Sidebar({
       </nav>
 
       {/* Currency Preference Footer */}
-      <div className="px-6 py-4 border-t border-slate-200">
-        <label
-          htmlFor="currency-selector"
-          className="block text-xs font-medium text-slate-500 mb-1.5"
-        >
-          Trip currency
-        </label>
+      <div className="px-4 py-4 border-t border-slate-200 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="currency-selector"
+            className="text-xs font-medium text-slate-500 whitespace-nowrap"
+          >
+            Base currency
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              onOpenExchangeRates();
+              onCloseMobile();
+            }}
+            className="text-xs font-medium text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 rounded"
+          >
+            Exchange rates
+          </button>
+        </div>
         <select
           id="currency-selector"
           value={activeTrip.currency}

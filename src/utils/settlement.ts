@@ -1,5 +1,6 @@
 import type {
   CategorySummary,
+  CurrencyCode,
   Expense,
   ExpenseCategory,
   PersonBalance,
@@ -9,51 +10,179 @@ import type {
   Trip,
   TripCalculation,
 } from '../types/trip';
-import { CATEGORY_LABELS, CATEGORY_ORDER, formatMoney } from './format';
+import {
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+  convertMinorUnits,
+  createDefaultExchangeRates,
+  formatMoney,
+} from './format';
 
 /**
- * Computes exact integer-cent shares for a single expense.
- * Guarantees sum(shares) === expense.amountCents when participants is non-empty.
+ * Deterministic participant ordering for breaking remainder ties:
+ * Non-payers first (sorted by ID), payer last so the payer doesn't absorb
+ * an extra rounding unit unnecessarily.
  */
-export function computeExpenseShares(expense: Expense): Record<string, number> {
+function sortParticipantsDeterministically(
+  participantIds: string[],
+  paidById: string
+): string[] {
+  return [...participantIds].sort((a, b) => {
+    if (a === paidById && b !== paidById) return 1;
+    if (b === paidById && a !== paidById) return -1;
+    return a.localeCompare(b);
+  });
+}
+
+/**
+ * Distributes an integer `targetTotalMinor` across weighted entries using
+ * Hamilton's Largest Remainder Method so that:
+ *   1. Every entry receives an exact integer in the smallest currency unit.
+ *   2. sum(result) === targetTotalMinor strictly (zero unaccounted cents/yen).
+ *   3. Remainder units go to entries with the largest fractional parts,
+ *      with deterministic tie-breaking.
+ */
+export function allocateMinorUnitsByWeights(
+  targetTotalMinor: number,
+  weights: Array<{ id: string; weight: number }>,
+  paidById: string
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  if (weights.length === 0) return result;
+  if (targetTotalMinor <= 0) {
+    for (const w of weights) result[w.id] = 0;
+    return result;
+  }
+
+  const totalWeight = weights.reduce((sum, w) => sum + Math.max(0, w.weight), 0);
+  if (totalWeight <= 0) {
+    for (const w of weights) result[w.id] = 0;
+    return result;
+  }
+
+  const tieOrder = new Map<string, number>();
+  sortParticipantsDeterministically(
+    weights.map((w) => w.id),
+    paidById
+  ).forEach((id, idx) => tieOrder.set(id, idx));
+
+  const items = weights.map((w) => {
+    const safeWeight = Math.max(0, w.weight);
+    const exact = (safeWeight / totalWeight) * targetTotalMinor;
+    const floored = Math.floor(exact);
+    return {
+      id: w.id,
+      floored,
+      fraction: exact - floored,
+      order: tieOrder.get(w.id) ?? 0,
+    };
+  });
+
+  let remainder =
+    targetTotalMinor - items.reduce((sum, item) => sum + item.floored, 0);
+
+  // Assign remaining smallest units to highest fractional remainders
+  const ranked = [...items].sort((a, b) => {
+    const fracDiff = b.fraction - a.fraction;
+    if (Math.abs(fracDiff) > 1e-12) return fracDiff;
+    return a.order - b.order;
+  });
+
+  for (const item of items) {
+    result[item.id] = item.floored;
+  }
+
+  for (let i = 0; i < remainder; i++) {
+    const target = ranked[i % ranked.length];
+    result[target.id] += 1;
+  }
+
+  return result;
+}
+
+/**
+ * Computes exact integer shares in the receipt's OWN currency (smallest unit).
+ * Guarantees sum(shares) === expense.amountMinor with zero unaccounted units.
+ */
+export function computeExpenseOriginalShares(
+  expense: Expense
+): Record<string, number> {
   const shares: Record<string, number> = {};
   const uniqueParticipants = Array.from(new Set(expense.participantIds));
 
-  if (uniqueParticipants.length === 0 || expense.amountCents <= 0) {
+  if (uniqueParticipants.length === 0 || expense.amountMinor <= 0) {
     return shares;
   }
 
-  if (expense.splitMode === 'exact' && expense.exactSharesCents) {
+  if (expense.splitMode === 'exact' && expense.exactSharesMinor) {
     let assignedTotal = 0;
     for (const id of uniqueParticipants) {
-      const value = Math.max(0, Math.round(expense.exactSharesCents[id] ?? 0));
+      const value = Math.max(0, Math.round(expense.exactSharesMinor[id] ?? 0));
       shares[id] = value;
       assignedTotal += value;
     }
-    // If exact shares match total, return directly.
-    if (assignedTotal === expense.amountCents) {
+    if (assignedTotal === expense.amountMinor) {
       return shares;
     }
-    // If mismatched due to legacy data, fall back to equal split to preserve zero-sum integrity.
   }
 
-  const count = uniqueParticipants.length;
-  const base = Math.floor(expense.amountCents / count);
-  const remainder = expense.amountCents % count;
+  return allocateMinorUnitsByWeights(
+    expense.amountMinor,
+    uniqueParticipants.map((id) => ({ id, weight: 1 })),
+    expense.paidById
+  );
+}
 
-  // Deterministic order: non-payers first, payer last so payer doesn't always absorb extra cent unfairly,
-  // sorted by ID for complete determinism across renders.
-  const ordered = [...uniqueParticipants].sort((a, b) => {
-    if (a === expense.paidById && b !== expense.paidById) return 1;
-    if (b === expense.paidById && a !== expense.paidById) return -1;
-    return a.localeCompare(b);
-  });
+/**
+ * Converts a receipt's total and per-person shares into the trip's base currency
+ * (exact smallest units), preserving sum(baseShares) === baseTotalMinor ALWAYS.
+ */
+export function computeExpenseBaseBreakdown(
+  expense: Expense,
+  baseCurrency: CurrencyCode,
+  exchangeRates: Record<CurrencyCode, number>
+): {
+  baseTotalMinor: number;
+  baseSharesMinor: Record<string, number>;
+  originalSharesMinor: Record<string, number>;
+} {
+  const originalSharesMinor = computeExpenseOriginalShares(expense);
+  const baseTotalMinor = convertMinorUnits(
+    expense.amountMinor,
+    expense.currency,
+    baseCurrency,
+    exchangeRates,
+    expense.fxRateOverride
+  );
 
-  ordered.forEach((id, idx) => {
-    shares[id] = base + (idx < remainder ? 1 : 0);
-  });
+  if (expense.currency === baseCurrency) {
+    return {
+      baseTotalMinor,
+      baseSharesMinor: { ...originalSharesMinor },
+      originalSharesMinor,
+    };
+  }
 
-  return shares;
+  const uniqueParticipants = Array.from(new Set(expense.participantIds));
+  const weights = uniqueParticipants.map((id) => ({
+    id,
+    weight:
+      expense.splitMode === 'exact'
+        ? originalSharesMinor[id] ?? 0
+        : 1,
+  }));
+
+  const baseSharesMinor = allocateMinorUnitsByWeights(
+    baseTotalMinor,
+    weights,
+    expense.paidById
+  );
+
+  return {
+    baseTotalMinor,
+    baseSharesMinor,
+    originalSharesMinor,
+  };
 }
 
 /**
@@ -88,7 +217,7 @@ function settleSubsetGreedy(
         fromName: debtor.name,
         toId: creditor.id,
         toName: creditor.name,
-        amountCents: payAmount,
+        amountMinor: payAmount,
       });
       debtor.remaining -= payAmount;
       creditor.remaining -= payAmount;
@@ -109,14 +238,14 @@ function settleSubsetGreedy(
  * Step 3: For > 12 remaining non-zero participants, apply greedy largest-match fallback.
  */
 export function computeMinimumTransfers(
-  balances: Array<{ travelerId: string; name: string; netBalanceCents: number }>
+  balances: Array<{ travelerId: string; name: string; netBalanceMinor: number }>
 ): SettlementTransfer[] {
   const active = balances
-    .filter((b) => b.netBalanceCents !== 0)
+    .filter((b) => b.netBalanceMinor !== 0)
     .map((b) => ({
       id: b.travelerId,
       name: b.name,
-      amount: b.netBalanceCents,
+      amount: b.netBalanceMinor,
     }));
 
   if (active.length <= 1) {
@@ -141,7 +270,7 @@ export function computeMinimumTransfers(
           fromName: debtor.name,
           toId: creditor.id,
           toName: creditor.name,
-          amountCents: creditor.amount,
+          amountMinor: creditor.amount,
         });
         break;
       }
@@ -150,7 +279,12 @@ export function computeMinimumTransfers(
 
   const remaining = active.filter((_, idx) => !used[idx]);
   if (remaining.length === 0) {
-    return transfers.sort((a, b) => b.amountCents - a.amountCents);
+    return transfers.sort(
+      (a, b) =>
+        b.amountMinor - a.amountMinor ||
+        a.fromName.localeCompare(b.fromName) ||
+        a.toName.localeCompare(b.toName)
+    );
   }
 
   // Step 2: Exact zero-sum subset partition DP when remaining <= 12
@@ -165,7 +299,6 @@ export function computeMinimumTransfers(
       subsetSum[mask] = subsetSum[mask ^ lsb] + remaining[bit].amount;
     }
 
-    // dp[mask] = maximum number of disjoint zero-sum subsets partitioning mask (0 if impossible)
     const dp = new Int8Array(totalMasks);
     const choice = new Int32Array(totalMasks);
 
@@ -174,7 +307,6 @@ export function computeMinimumTransfers(
       dp[mask] = 1;
       choice[mask] = mask;
 
-      // Enumerate proper non-empty submasks of mask
       for (let sub = (mask - 1) & mask; sub > 0; sub = (sub - 1) & mask) {
         if (subsetSum[sub] === 0 && dp[sub] > 0) {
           const comp = mask ^ sub;
@@ -213,7 +345,7 @@ export function computeMinimumTransfers(
 
       return transfers.sort(
         (a, b) =>
-          b.amountCents - a.amountCents ||
+          b.amountMinor - a.amountMinor ||
           a.fromName.localeCompare(b.fromName) ||
           a.toName.localeCompare(b.toName)
       );
@@ -224,16 +356,18 @@ export function computeMinimumTransfers(
   transfers.push(...settleSubsetGreedy(remaining));
   return transfers.sort(
     (a, b) =>
-      b.amountCents - a.amountCents ||
+      b.amountMinor - a.amountMinor ||
       a.fromName.localeCompare(b.fromName) ||
       a.toName.localeCompare(b.toName)
   );
 }
 
 /**
- * Full trip calculation: per-person balances, category breakdown, and minimum transfers.
+ * Full trip calculation in the trip's base currency (exact smallest units):
+ * per-person balances, multi-currency conversion, category breakdown, and minimum transfers.
  */
 export function calculateTripSummary(trip: Trip): TripCalculation {
+  const rates = trip.exchangeRates ?? createDefaultExchangeRates();
   const balanceMap = new Map<string, PersonBalance>();
 
   for (const traveler of trip.travelers) {
@@ -241,147 +375,202 @@ export function calculateTripSummary(trip: Trip): TripCalculation {
       travelerId: traveler.id,
       name: traveler.name,
       color: traveler.color,
-      receiptsPaidCents: 0,
-      totalShareCents: 0,
-      settlementsSentCents: 0,
-      settlementsReceivedCents: 0,
-      netBalanceCents: 0,
+      receiptsPaidMinor: 0,
+      totalShareMinor: 0,
+      settlementsSentMinor: 0,
+      settlementsReceivedMinor: 0,
+      netBalanceMinor: 0,
       expenseCount: 0,
     });
   }
 
-  const categoryTotals: Record<ExpenseCategory, { totalCents: number; count: number }> = {
-    lodging: { totalCents: 0, count: 0 },
-    meals: { totalCents: 0, count: 0 },
-    transit: { totalCents: 0, count: 0 },
-    other: { totalCents: 0, count: 0 },
+  const categoryTotals: Record<
+    ExpenseCategory,
+    { totalMinor: number; count: number }
+  > = {
+    lodging: { totalMinor: 0, count: 0 },
+    meals: { totalMinor: 0, count: 0 },
+    transit: { totalMinor: 0, count: 0 },
+    other: { totalMinor: 0, count: 0 },
   };
 
-  let totalSpendCents = 0;
+  let totalSpendMinor = 0;
+  const usedCurrencySet = new Set<CurrencyCode>();
 
   for (const expense of trip.expenses) {
-    if (expense.amountCents <= 0) continue;
+    if (expense.amountMinor <= 0) continue;
 
-    // Filter to currently valid travelers in trip
-    const validParticipants = expense.participantIds.filter((id) => balanceMap.has(id));
+    const validParticipants = expense.participantIds.filter((id) =>
+      balanceMap.has(id)
+    );
     if (validParticipants.length === 0 || !balanceMap.has(expense.paidById)) {
       continue;
     }
 
-    totalSpendCents += expense.amountCents;
-    categoryTotals[expense.category].totalCents += expense.amountCents;
+    usedCurrencySet.add(expense.currency);
+
+    const { baseTotalMinor, baseSharesMinor } = computeExpenseBaseBreakdown(
+      { ...expense, participantIds: validParticipants },
+      trip.currency,
+      rates
+    );
+
+    totalSpendMinor += baseTotalMinor;
+    categoryTotals[expense.category].totalMinor += baseTotalMinor;
     categoryTotals[expense.category].count += 1;
 
     const payer = balanceMap.get(expense.paidById)!;
-    payer.receiptsPaidCents += expense.amountCents;
+    payer.receiptsPaidMinor += baseTotalMinor;
 
-    const shares = computeExpenseShares({
-      ...expense,
-      participantIds: validParticipants,
-    });
-
-    for (const [participantId, shareCents] of Object.entries(shares)) {
+    for (const [participantId, shareMinor] of Object.entries(baseSharesMinor)) {
       const person = balanceMap.get(participantId);
       if (person) {
-        person.totalShareCents += shareCents;
+        person.totalShareMinor += shareMinor;
         person.expenseCount += 1;
       }
     }
   }
 
-  // Apply recorded settlement payments
+  // Apply recorded settlement payments (converted to trip base currency if needed)
   for (const settlement of trip.settlements) {
-    if (settlement.amountCents <= 0) continue;
+    if (settlement.amountMinor <= 0) continue;
     const sender = balanceMap.get(settlement.fromId);
     const receiver = balanceMap.get(settlement.toId);
     if (sender && receiver) {
-      sender.settlementsSentCents += settlement.amountCents;
-      receiver.settlementsReceivedCents += settlement.amountCents;
+      const baseAmount = convertMinorUnits(
+        settlement.amountMinor,
+        settlement.currency,
+        trip.currency,
+        rates
+      );
+      sender.settlementsSentMinor += baseAmount;
+      receiver.settlementsReceivedMinor += baseAmount;
     }
   }
 
-  const balances: PersonBalance[] = Array.from(balanceMap.values()).map((entry) => ({
-    ...entry,
-    netBalanceCents:
-      entry.receiptsPaidCents +
-      entry.settlementsSentCents -
-      entry.totalShareCents -
-      entry.settlementsReceivedCents,
-  }));
-
-  // Sort balances: highest creditor first, then settled, then deepest debtor
-  balances.sort(
-    (a, b) => b.netBalanceCents - a.netBalanceCents || a.name.localeCompare(b.name)
+  const balances: PersonBalance[] = Array.from(balanceMap.values()).map(
+    (entry) => ({
+      ...entry,
+      netBalanceMinor:
+        entry.receiptsPaidMinor +
+        entry.settlementsSentMinor -
+        entry.totalShareMinor -
+        entry.settlementsReceivedMinor,
+    })
   );
 
-  const transfers = computeMinimumTransfers(balances);
-  const totalUnsettledCents = transfers.reduce((sum, t) => sum + t.amountCents, 0);
+  balances.sort(
+    (a, b) => b.netBalanceMinor - a.netBalanceMinor || a.name.localeCompare(b.name)
+  );
+
+  const rawTransfers = computeMinimumTransfers(balances);
+
+  // Flag transfers that represent a refund/adjustment due to prior recorded settlements
+  // (e.g., if `toId` previously sent a settlement and now has a positive net balance).
+  const transfers: SettlementTransfer[] = rawTransfers.map((t) => {
+    const recipient = balanceMap.get(t.toId);
+    const sender = balanceMap.get(t.fromId);
+    const recipientOverpaid =
+      recipient &&
+      recipient.settlementsSentMinor > 0 &&
+      recipient.receiptsPaidMinor - recipient.totalShareMinor < 0;
+    const senderOverReceived =
+      sender &&
+      sender.settlementsReceivedMinor > 0 &&
+      sender.receiptsPaidMinor - sender.totalShareMinor > 0;
+    return {
+      ...t,
+      isAdjustment: Boolean(recipientOverpaid || senderOverReceived),
+    };
+  });
+
+  const totalUnsettledMinor = transfers.reduce(
+    (sum, t) => sum + t.amountMinor,
+    0
+  );
 
   const categories: CategorySummary[] = CATEGORY_ORDER.map((category) => {
     const info = categoryTotals[category];
     return {
       category,
       label: CATEGORY_LABELS[category],
-      totalCents: info.totalCents,
+      totalMinor: info.totalMinor,
       count: info.count,
       percentage:
-        totalSpendCents > 0 ? Math.round((info.totalCents / totalSpendCents) * 100) : 0,
+        totalSpendMinor > 0
+          ? Math.round((info.totalMinor / totalSpendMinor) * 100)
+          : 0,
     };
   });
 
-  const averagePerPersonCents =
-    trip.travelers.length > 0 ? Math.round(totalSpendCents / trip.travelers.length) : 0;
+  const averagePerPersonMinor =
+    trip.travelers.length > 0
+      ? Math.round(totalSpendMinor / trip.travelers.length)
+      : 0;
 
   return {
-    totalSpendCents,
+    baseCurrency: trip.currency,
+    totalSpendMinor,
     expenseCount: trip.expenses.length,
-    averagePerPersonCents,
+    averagePerPersonMinor,
     balances,
     transfers,
     categories,
-    totalUnsettledCents,
+    totalUnsettledMinor,
+    usedCurrencies: Array.from(usedCurrencySet),
   };
 }
 
 /**
  * Generates a clean plain-text settlement summary ready to paste into a group chat.
  */
-export function buildSettlementShareText(trip: Trip, calc: TripCalculation): string {
+export function buildSettlementShareText(
+  trip: Trip,
+  calc: TripCalculation
+): string {
   const lines: string[] = [
-    `${trip.name} — Settlement Summary`,
-    `Total spend: ${formatMoney(calc.totalSpendCents, trip.currency)} across ${calc.expenseCount} receipt${calc.expenseCount === 1 ? '' : 's'}`,
+    `${trip.name} — Settlement Summary (${trip.currency})`,
+    `Total spend: ${formatMoney(calc.totalSpendMinor, trip.currency)} across ${
+      calc.expenseCount
+    } receipt${calc.expenseCount === 1 ? '' : 's'}`,
     '',
     'Per-person balances:',
   ];
 
   for (const b of calc.balances) {
     const status =
-      b.netBalanceCents > 0
-        ? `gets back ${formatMoney(b.netBalanceCents, trip.currency)}`
-        : b.netBalanceCents < 0
-          ? `owes ${formatMoney(Math.abs(b.netBalanceCents), trip.currency)}`
+      b.netBalanceMinor > 0
+        ? `gets back ${formatMoney(b.netBalanceMinor, trip.currency)}`
+        : b.netBalanceMinor < 0
+          ? `owes ${formatMoney(Math.abs(b.netBalanceMinor), trip.currency)}`
           : 'settled';
-    lines.push(`- ${b.name}: ${status} (paid ${formatMoney(b.receiptsPaidCents, trip.currency)}, share ${formatMoney(b.totalShareCents, trip.currency)})`);
+    lines.push(
+      `- ${b.name}: ${status} (paid ${formatMoney(
+        b.receiptsPaidMinor,
+        trip.currency
+      )}, share ${formatMoney(b.totalShareMinor, trip.currency)})`
+    );
   }
 
   lines.push('');
   if (calc.transfers.length === 0) {
     lines.push('Transfers needed: None — everyone is settled.');
   } else {
-    lines.push(
-      `Minimum transfers to settle (${calc.transfers.length}):`
-    );
+    lines.push(`Minimum transfers to settle (${calc.transfers.length}):`);
     for (const t of calc.transfers) {
-      lines.push(`- ${t.fromName} pays ${t.toName}: ${formatMoney(t.amountCents, trip.currency)}`);
+      const note = t.isAdjustment ? ' (post-settlement adjustment)' : '';
+      lines.push(
+        `- ${t.fromName} pays ${t.toName}: ${formatMoney(
+          t.amountMinor,
+          trip.currency
+        )}${note}`
+      );
     }
   }
 
   return lines.join('\n');
 }
 
-/**
- * Checks whether a traveler is referenced by any expense or recorded settlement.
- */
 export function isTravelerReferenced(
   travelerId: string,
   expenses: Expense[],
@@ -395,9 +584,6 @@ export function isTravelerReferenced(
   );
 }
 
-/**
- * Validates whether a set of travelers is valid for a new trip.
- */
 export function parseTravelerNames(raw: string): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -412,7 +598,11 @@ export function parseTravelerNames(raw: string): string[] {
   return result;
 }
 
-export function createTraveler(name: string, index: number, palette: string[]): Traveler {
+export function createTraveler(
+  name: string,
+  index: number,
+  palette: string[]
+): Traveler {
   return {
     id: `trv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
     name: name.trim(),

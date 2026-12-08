@@ -171,9 +171,9 @@ export function TravelersView({
               >
                 {trip.travelers.map((traveler) => {
                   const balance = balanceById.get(traveler.id);
-                  const net = balance?.netBalanceCents ?? 0;
-                  const paid = balance?.receiptsPaidCents ?? 0;
-                  const share = balance?.totalShareCents ?? 0;
+                  const net = balance?.netBalanceMinor ?? 0;
+                  const paid = balance?.receiptsPaidMinor ?? 0;
+                  const share = balance?.totalShareMinor ?? 0;
                   const referenced = isTravelerReferenced(
                     traveler.id,
                     trip.expenses,

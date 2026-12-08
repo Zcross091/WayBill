@@ -1,10 +1,12 @@
 import type { Trip } from '../types/trip';
+import { createDefaultExchangeRates } from '../utils/format';
 
 export const SEED_TRIPS: Trip[] = [
   {
     id: 'trip_kyoto_autumn',
     name: 'Kyoto & Osaka Autumn Trip',
     currency: 'USD',
+    exchangeRates: createDefaultExchangeRates(),
     createdAt: '2026-10-12',
     travelers: [
       { id: 'trv_maya', name: 'Maya Chen', color: '#1D4ED8' },
@@ -18,7 +20,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_ryokan',
         title: 'Gion Machiya Townhouse (3 nights)',
         category: 'lodging',
-        amountCents: 114000,
+        currency: 'USD',
+        amountMinor: 114000,
         paidById: 'trv_maya',
         participantIds: ['trv_maya', 'trv_kenji', 'trv_elena', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -29,7 +32,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_haruka',
         title: 'Kansai Airport Haruka Express Tickets',
         category: 'transit',
-        amountCents: 11500,
+        currency: 'JPY',
+        amountMinor: 17710, // ¥17,710 -> $115.00 at 154 JPY/USD
         paidById: 'trv_kenji',
         participantIds: ['trv_maya', 'trv_kenji', 'trv_elena', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -40,7 +44,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_pontocho',
         title: 'Pontocho Alley Yakitori & Sake',
         category: 'meals',
-        amountCents: 21600,
+        currency: 'JPY',
+        amountMinor: 33264, // ¥33,264 -> $216.00 at 154 JPY/USD
         paidById: 'trv_elena',
         participantIds: ['trv_maya', 'trv_kenji', 'trv_elena', 'trv_tessa'],
         splitMode: 'equal',
@@ -51,7 +56,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_arashiyama_taxi',
         title: 'Early Morning Taxi to Arashiyama',
         category: 'transit',
-        amountCents: 4200,
+        currency: 'JPY',
+        amountMinor: 6468, // ¥6,468 -> $42.00 at 154 JPY/USD
         paidById: 'trv_noah',
         participantIds: ['trv_maya', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -62,7 +68,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_osaka_hotel',
         title: 'Namba Boutique Hotel (2 nights)',
         category: 'lodging',
-        amountCents: 68000,
+        currency: 'USD',
+        amountMinor: 68000,
         paidById: 'trv_kenji',
         participantIds: ['trv_maya', 'trv_kenji', 'trv_elena', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -73,7 +80,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_dotonbori',
         title: 'Dotonbori Ramen & Okonomiyaki Crawl',
         category: 'meals',
-        amountCents: 16250,
+        currency: 'JPY',
+        amountMinor: 25025, // ¥25,025 -> $162.50 at 154 JPY/USD
         paidById: 'trv_tessa',
         participantIds: ['trv_maya', 'trv_kenji', 'trv_elena', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -84,7 +92,8 @@ export const SEED_TRIPS: Trip[] = [
         id: 'exp_nishiki_coffee',
         title: 'Nishiki Market Breakfast & Matcha',
         category: 'meals',
-        amountCents: 7400,
+        currency: 'JPY',
+        amountMinor: 11396, // ¥11,396 -> $74.00 at 154 JPY/USD
         paidById: 'trv_maya',
         participantIds: ['trv_maya', 'trv_elena', 'trv_noah', 'trv_tessa'],
         splitMode: 'equal',
@@ -93,5 +102,6 @@ export const SEED_TRIPS: Trip[] = [
       },
     ],
     settlements: [],
+    lastPostSettlementChange: null,
   },
 ];

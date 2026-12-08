@@ -1,7 +1,13 @@
-import { ArrowRight, Check, Plus } from 'lucide-react';
-import type { Expense, SettlementTransfer, Trip, TripCalculation } from '../types/trip';
+import { ArrowRight, Check, Plus, X } from 'lucide-react';
+import type {
+  Expense,
+  SettlementTransfer,
+  Trip,
+  TripCalculation,
+} from '../types/trip';
 import {
   CATEGORY_LABELS,
+  convertMinorUnits,
   formatMoney,
   formatShortDate,
   getInitials,
@@ -15,6 +21,7 @@ interface OverviewViewProps {
   onOpenAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
   onRecordSettlement: (transfer: SettlementTransfer) => void;
+  onDismissPostSettlementNotice: () => void;
 }
 
 const CATEGORY_BAR_COLORS: Record<string, string> = {
@@ -31,6 +38,7 @@ export function OverviewView({
   onOpenAddExpense,
   onEditExpense,
   onRecordSettlement,
+  onDismissPostSettlementNotice,
 }: OverviewViewProps) {
   const travelerNameById = new Map(trip.travelers.map((t) => [t.id, t.name]));
   const recentExpenses = [...trip.expenses]
@@ -38,6 +46,10 @@ export function OverviewView({
     .slice(0, 5);
 
   const hasExpenses = trip.expenses.length > 0;
+  const multiCurrencyNote =
+    calc.usedCurrencies.length > 1
+      ? ` · ${calc.usedCurrencies.join(' + ')} → ${trip.currency}`
+      : '';
 
   return (
     <div className="space-y-8">
@@ -50,16 +62,50 @@ export function OverviewView({
           <p className="mt-1 text-sm text-slate-500">
             {trip.travelers.length} travelers
             <span aria-hidden="true"> · </span>
-            {calc.expenseCount} {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
+            {calc.expenseCount}{' '}
+            {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
             <span aria-hidden="true"> · </span>
             {calc.transfers.length === 0
               ? 'All balances settled'
               : `${calc.transfers.length} ${
                   calc.transfers.length === 1 ? 'transfer' : 'transfers'
                 } to settle`}
+            {multiCurrencyNote}
           </p>
         </div>
       </div>
+
+      {/* Post-Settlement Change Notice Banner */}
+      {trip.lastPostSettlementChange && (
+        <div
+          role="status"
+          className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-3.5 flex items-start justify-between gap-4"
+        >
+          <div className="text-sm text-amber-950">
+            <span className="font-medium">
+              Balances adjusted after recorded payments:
+            </span>{' '}
+            &ldquo;{trip.lastPostSettlementChange.expenseTitle}&rdquo; was{' '}
+            {trip.lastPostSettlementChange.action}. Existing paid transfers were
+            preserved and minimum transfers updated automatically.{' '}
+            <button
+              type="button"
+              onClick={() => onNavigate('settlement')}
+              className="font-medium underline underline-offset-2 hover:text-amber-800 whitespace-nowrap"
+            >
+              Review settlement plan
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onDismissPostSettlementNotice}
+            aria-label="Dismiss adjustment notice"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-amber-700 hover:bg-amber-100 shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Primary KPI Strip */}
       <section
@@ -67,35 +113,43 @@ export function OverviewView({
         className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 xl:grid-cols-4 overflow-hidden"
       >
         <div className="p-4 sm:p-5 border-b border-r border-slate-200 xl:border-b-0">
-          <div className="text-xs font-medium text-slate-500">Total trip spend</div>
+          <div className="text-xs font-medium text-slate-500">
+            Total trip spend
+          </div>
           <div
             data-testid="metric-total-spend"
             className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums"
           >
-            {formatMoney(calc.totalSpendCents, trip.currency)}
+            {formatMoney(calc.totalSpendMinor, trip.currency)}
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            Across {calc.expenseCount} shared {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
+            Across {calc.expenseCount} shared{' '}
+            {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
           </div>
         </div>
 
         <div className="p-4 sm:p-5 border-b border-slate-200 xl:border-b-0 xl:border-r">
-          <div className="text-xs font-medium text-slate-500">Average per traveler</div>
+          <div className="text-xs font-medium text-slate-500">
+            Average per traveler
+          </div>
           <div className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums">
-            {formatMoney(calc.averagePerPersonCents, trip.currency)}
+            {formatMoney(calc.averagePerPersonMinor, trip.currency)}
           </div>
           <div className="mt-1 text-xs text-slate-500">
-            {trip.travelers.length} {trip.travelers.length === 1 ? 'person' : 'people'} in group
+            {trip.travelers.length}{' '}
+            {trip.travelers.length === 1 ? 'person' : 'people'} in group
           </div>
         </div>
 
         <div className="p-4 sm:p-5 border-r border-slate-200">
-          <div className="text-xs font-medium text-slate-500">Remaining to settle</div>
+          <div className="text-xs font-medium text-slate-500">
+            Remaining to settle
+          </div>
           <div
             data-testid="metric-unsettled"
             className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums"
           >
-            {formatMoney(calc.totalUnsettledCents, trip.currency)}
+            {formatMoney(calc.totalUnsettledMinor, trip.currency)}
           </div>
           <div className="mt-1 text-xs text-slate-500">
             {trip.settlements.length > 0
@@ -107,7 +161,9 @@ export function OverviewView({
         </div>
 
         <div className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-slate-500">Minimum transfers</div>
+          <div className="text-xs font-medium text-slate-500">
+            Minimum transfers
+          </div>
           <div
             data-testid="metric-transfer-count"
             className="mt-1.5 sm:mt-2 font-mono text-xl sm:text-2xl font-semibold text-slate-900 tabular-nums"
@@ -129,9 +185,9 @@ export function OverviewView({
             No receipts logged for {trip.name} yet
           </h2>
           <p className="mt-2 max-w-md mx-auto text-sm text-slate-500">
-            Add shared lodging, meals, or transit receipts and choose who participated in
-            each one. Per-person balances and the minimum transfers to settle up update
-            automatically.
+            Add shared lodging, meals, or transit receipts in any currency and
+            choose who participated in each one. Per-person balances and the
+            minimum transfers to settle up update automatically.
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button
@@ -161,7 +217,7 @@ export function OverviewView({
           >
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
               <h2 className="text-base font-semibold text-slate-900">
-                Spend by category
+                Spend by category ({trip.currency})
               </h2>
               <button
                 type="button"
@@ -172,27 +228,25 @@ export function OverviewView({
               </button>
             </div>
 
-            {/* Proportional stacked bar */}
             <div
               className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex"
               role="img"
               aria-label="Category spend distribution bar"
             >
               {calc.categories
-                .filter((cat) => cat.totalCents > 0)
+                .filter((cat) => cat.totalMinor > 0)
                 .map((cat) => (
                   <div
                     key={cat.category}
                     style={{
-                      width: `${(cat.totalCents / calc.totalSpendCents) * 100}%`,
+                      width: `${(cat.totalMinor / calc.totalSpendMinor) * 100}%`,
                     }}
                     className={`${CATEGORY_BAR_COLORS[cat.category]} first:rounded-l-full last:rounded-r-full`}
-                    title={`${cat.label}: ${formatMoney(cat.totalCents, trip.currency)} (${cat.percentage}%)`}
+                    title={`${cat.label}: ${formatMoney(cat.totalMinor, trip.currency)} (${cat.percentage}%)`}
                   />
                 ))}
             </div>
 
-            {/* Clean unboxed category summary row */}
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4">
               {calc.categories.map((cat) => (
                 <div key={cat.category} className="min-w-0">
@@ -201,19 +255,23 @@ export function OverviewView({
                       className={`h-2 w-2 rounded-xs shrink-0 ${CATEGORY_BAR_COLORS[cat.category]}`}
                       aria-hidden="true"
                     />
-                    <span className="font-medium text-slate-700">{cat.label}</span>
+                    <span className="font-medium text-slate-700">
+                      {cat.label}
+                    </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{cat.percentage}%</span>
+                    <span className="font-mono tabular-nums">
+                      {cat.percentage}%
+                    </span>
                   </div>
                   <div className="mt-1 font-mono text-sm font-medium text-slate-900 tabular-nums">
-                    {formatMoney(cat.totalCents, trip.currency)}
+                    {formatMoney(cat.totalMinor, trip.currency)}
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* Two-Column Core Ledger: Live Per-Person Balances + Minimum Transfers */}
+          {/* Two-Column Core Ledger */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             {/* Live Per-Person Balances */}
             <section
@@ -226,7 +284,8 @@ export function OverviewView({
                     Live per-person balances
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Paid minus each traveler&apos;s share across participated receipts
+                    Paid minus each traveler&apos;s share across participated
+                    receipts
                   </p>
                 </div>
                 <button
@@ -259,8 +318,8 @@ export function OverviewView({
                     className="divide-y divide-slate-200 text-sm"
                   >
                     {calc.balances.map((person) => {
-                      const isPositive = person.netBalanceCents > 0;
-                      const isNegative = person.netBalanceCents < 0;
+                      const isPositive = person.netBalanceMinor > 0;
+                      const isNegative = person.netBalanceMinor < 0;
                       const statusText = isPositive
                         ? 'Gets back'
                         : isNegative
@@ -286,16 +345,18 @@ export function OverviewView({
                                 </div>
                                 <div className="text-xs text-slate-500">
                                   {person.expenseCount}{' '}
-                                  {person.expenseCount === 1 ? 'receipt' : 'receipts'}
+                                  {person.expenseCount === 1
+                                    ? 'receipt'
+                                    : 'receipts'}
                                 </div>
                               </div>
                             </div>
                           </td>
                           <td className="py-3.5 px-3 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap">
-                            {formatMoney(person.receiptsPaidCents, trip.currency)}
+                            {formatMoney(person.receiptsPaidMinor, trip.currency)}
                           </td>
                           <td className="py-3.5 px-3 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap">
-                            {formatMoney(person.totalShareCents, trip.currency)}
+                            {formatMoney(person.totalShareMinor, trip.currency)}
                           </td>
                           <td className="py-3.5 pl-3 pr-6 text-right whitespace-nowrap">
                             <div
@@ -307,9 +368,11 @@ export function OverviewView({
                                     : 'text-slate-500'
                               }`}
                             >
-                              {formatMoney(person.netBalanceCents, trip.currency, {
-                                signed: true,
-                              })}
+                              {formatMoney(
+                                person.netBalanceMinor,
+                                trip.currency,
+                                { signed: true }
+                              )}
                             </div>
                             <div
                               className={`text-xs ${
@@ -342,7 +405,8 @@ export function OverviewView({
                     Minimum transfers to settle
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Fewest direct payments to bring everyone to zero
+                    Fewest direct payments in {trip.currency} to bring everyone
+                    to zero
                   </p>
                 </div>
                 <button
@@ -386,13 +450,15 @@ export function OverviewView({
                           <span>{transfer.toName}</span>
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500">
-                          Direct transfer
+                          {transfer.isAdjustment
+                            ? 'Post-settlement adjustment'
+                            : 'Direct transfer'}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0">
                         <span className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
-                          {formatMoney(transfer.amountCents, trip.currency)}
+                          {formatMoney(transfer.amountMinor, trip.currency)}
                         </span>
                         <button
                           type="button"
@@ -433,6 +499,15 @@ export function OverviewView({
                 const payerName =
                   travelerNameById.get(expense.paidById) ?? 'Unknown';
                 const splitCount = expense.participantIds.length;
+                const isForeign = expense.currency !== trip.currency;
+                const convertedBaseMinor = convertMinorUnits(
+                  expense.amountMinor,
+                  expense.currency,
+                  trip.currency,
+                  trip.exchangeRates,
+                  expense.fxRateOverride
+                );
+
                 return (
                   <li
                     key={expense.id}
@@ -461,8 +536,15 @@ export function OverviewView({
                       </div>
                     </div>
 
-                    <div className="font-mono text-sm font-semibold text-slate-900 tabular-nums shrink-0">
-                      {formatMoney(expense.amountCents, trip.currency)}
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
+                        {formatMoney(convertedBaseMinor, trip.currency)}
+                      </div>
+                      {isForeign && (
+                        <div className="font-mono text-xs text-slate-500 tabular-nums">
+                          {formatMoney(expense.amountMinor, expense.currency)}
+                        </div>
+                      )}
                     </div>
                   </li>
                 );

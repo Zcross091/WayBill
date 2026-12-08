@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { ArrowRight, Check, Copy, Download, RotateCcw } from 'lucide-react';
-import type { SettlementTransfer, Trip, TripCalculation } from '../types/trip';
-import { formatMoney, formatShortDate } from '../utils/format';
+import { ArrowRight, Check, Copy, Download, RotateCcw, X } from 'lucide-react';
+import type {
+  SettlementTransfer,
+  Trip,
+  TripCalculation,
+} from '../types/trip';
+import {
+  convertMinorUnits,
+  formatMinorForInput,
+  formatMoney,
+  formatShortDate,
+} from '../utils/format';
 import { buildSettlementShareText } from '../utils/settlement';
 
 interface SettlementViewProps {
@@ -9,6 +18,7 @@ interface SettlementViewProps {
   calc: TripCalculation;
   onRecordSettlement: (transfer: SettlementTransfer) => void;
   onUndoSettlement: (settlementId: string) => void;
+  onDismissPostSettlementNotice: () => void;
 }
 
 export function SettlementView({
@@ -16,6 +26,7 @@ export function SettlementView({
   calc,
   onRecordSettlement,
   onUndoSettlement,
+  onDismissPostSettlementNotice,
 }: SettlementViewProps) {
   const [copied, setCopied] = useState(false);
 
@@ -36,18 +47,37 @@ export function SettlementView({
   };
 
   const handleExportCsv = () => {
-    const header = ['Date', 'Title', 'Category', 'Paid By', 'Amount', 'Split Mode', 'Participants'];
+    const header = [
+      'Date',
+      'Title',
+      'Category',
+      'Paid By',
+      'Original Amount',
+      'Currency',
+      `Converted (${trip.currency})`,
+      'Split Mode',
+      'Participants',
+    ];
     const rows = trip.expenses.map((e) => {
       const payer = travelerNameById.get(e.paidById) ?? '';
       const people = e.participantIds
         .map((id) => travelerNameById.get(id) ?? '')
         .join('; ');
+      const converted = convertMinorUnits(
+        e.amountMinor,
+        e.currency,
+        trip.currency,
+        trip.exchangeRates,
+        e.fxRateOverride
+      );
       return [
         e.date,
         `"${e.title.replace(/"/g, '""')}"`,
         e.category,
         `"${payer.replace(/"/g, '""')}"`,
-        (e.amountCents / 100).toFixed(2),
+        formatMinorForInput(e.amountMinor, e.currency),
+        e.currency,
+        formatMinorForInput(converted, trip.currency),
         e.splitMode,
         `"${people.replace(/"/g, '""')}"`,
       ].join(',');
@@ -73,8 +103,8 @@ export function SettlementView({
             Settlement plan
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Optimized direct transfers to settle all balances with the fewest
-            payments possible.
+            Optimized direct transfers in {trip.currency} to settle all balances
+            with the fewest payments possible.
           </p>
         </div>
 
@@ -86,7 +116,10 @@ export function SettlementView({
           >
             {copied ? (
               <>
-                <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                <Check
+                  className="h-4 w-4 text-emerald-700"
+                  aria-hidden="true"
+                />
                 Copied Summary
               </>
             ) : (
@@ -109,6 +142,32 @@ export function SettlementView({
         </div>
       </div>
 
+      {/* Post-Settlement Change Notice */}
+      {trip.lastPostSettlementChange && (
+        <div
+          role="status"
+          className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-3.5 flex items-start justify-between gap-4"
+        >
+          <p className="text-sm text-amber-950">
+            <span className="font-medium">
+              Updated after recorded payments:
+            </span>{' '}
+            &ldquo;{trip.lastPostSettlementChange.expenseTitle}&rdquo; was{' '}
+            {trip.lastPostSettlementChange.action}. Any resulting refund or
+            top-up transfer is shown below, or you can undo individual recorded
+            payments.
+          </p>
+          <button
+            type="button"
+            onClick={onDismissPostSettlementNotice}
+            aria-label="Dismiss adjustment notice"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-amber-700 hover:bg-amber-100 shrink-0"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Suggested Minimum Transfers */}
       <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
@@ -119,7 +178,7 @@ export function SettlementView({
             <p className="text-xs text-slate-500 mt-0.5">
               Total remaining to move:{' '}
               <span className="font-mono font-medium text-slate-700 tabular-nums">
-                {formatMoney(calc.totalUnsettledCents, trip.currency)}
+                {formatMoney(calc.totalUnsettledMinor, trip.currency)}
               </span>
             </p>
           </div>
@@ -164,16 +223,24 @@ export function SettlementView({
                     <div className="mt-0.5 text-xs text-slate-500">
                       {transfer.fromName} sends{' '}
                       <span className="font-mono tabular-nums text-slate-700">
-                        {formatMoney(transfer.amountCents, trip.currency)}
+                        {formatMoney(transfer.amountMinor, trip.currency)}
                       </span>{' '}
                       to {transfer.toName}
+                      {transfer.isAdjustment && (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span className="text-amber-700 font-medium">
+                            Post-settlement adjustment
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between sm:justify-end gap-4 pl-9 sm:pl-0 shrink-0">
                   <span className="font-mono text-base font-semibold text-slate-900 tabular-nums">
-                    {formatMoney(transfer.amountCents, trip.currency)}
+                    {formatMoney(transfer.amountMinor, trip.currency)}
                   </span>
                   <button
                     type="button"
@@ -204,8 +271,9 @@ export function SettlementView({
 
         {trip.settlements.length === 0 ? (
           <div className="px-6 py-8 text-sm text-slate-500">
-            No settlement payments have been recorded yet. Click &ldquo;Mark Paid&rdquo;
-            on a pending transfer above once friends send each other money.
+            No settlement payments have been recorded yet. Click &ldquo;Mark
+            Paid&rdquo; on a pending transfer above once friends send each other
+            money.
           </div>
         ) : (
           <ul
@@ -215,6 +283,13 @@ export function SettlementView({
             {trip.settlements.map((item) => {
               const fromName = travelerNameById.get(item.fromId) ?? 'Unknown';
               const toName = travelerNameById.get(item.toId) ?? 'Unknown';
+              const isForeignSettlement = item.currency !== trip.currency;
+              const baseConverted = convertMinorUnits(
+                item.amountMinor,
+                item.currency,
+                trip.currency,
+                trip.exchangeRates
+              );
               return (
                 <li
                   key={item.id}
@@ -226,12 +301,20 @@ export function SettlementView({
                     </div>
                     <div className="text-xs text-slate-500">
                       Recorded {formatShortDate(item.date)}
+                      {isForeignSettlement && (
+                        <>
+                          <span aria-hidden="true"> · </span>
+                          <span className="font-mono tabular-nums">
+                            {formatMoney(item.amountMinor, item.currency)}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums">
-                      {formatMoney(item.amountCents, trip.currency)}
+                      {formatMoney(baseConverted, trip.currency)}
                     </span>
                     <button
                       type="button"
