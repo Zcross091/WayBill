@@ -41,6 +41,11 @@ jobs:
           cp -r dist/. _site/app/
           sed -i 's|href="/app/"|href="./app/"|g' _site/index.html
 
+      - name: Add SPA 404 fallback and .nojekyll
+        run: |
+          cp dist/index.html _site/404.html
+          touch _site/.nojekyll
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
