@@ -38,10 +38,13 @@ reviews:
   # Commit status check named `CodeRabbit` on every PR commit.
   commit_status: true
   fail_commit_status: true
-  # Keep CodeRabbit reviewing only; merge enforcement comes from branch
-  # protection requiring the `CodeRabbit` check. (Do not enable
-  # reviews.auto_approvals, which would let CodeRabbit auto-approve PRs.)
-  request_changes_workflow: false
+  # `error`-mode pre-merge checks + blocking findings request changes on PRs;
+  # CodeRabbit can auto-approve when required threads and checks are satisfied.
+  # CodeRabbit never merges; GitHub branch protection decides which checks
+  # and approvals are required.
+  auto_approvals:
+    enabled: true
+    approve_on_skipped_review: false
 
   # Review every PR: no filters, all branches, drafts included.
   auto_review:
@@ -148,9 +151,9 @@ reviews:
         support, first-launch instructions, and unsigned-build caveats. Flag
         claims that don't match the repo or workflow.
 
-  # Hard requirements before merge; `error` blocks merging when the check
-  # cannot run/fails and CodeRabbit reports violations. Require `CodeRabbit`
-  # in branch protection for merge enforcement.
+  # Hard requirements before merge; `error` blocks merging when checks fail
+  # (`reviews.auto_approvals` is enabled + `CodeRabbit` is required in branch
+  # protection; violations trigger CodeRabbit to request changes).
   pre_merge_checks:
     override_requested_reviewers_only: false
     title:
