@@ -259,3 +259,4 @@ Replace `example.com` references were swapped to `https://zcross091.github.io/Wa
 ---
 
 Built for real group travel. Stop doing trip math in a group chat — open WayBill and let the receipts handle themselves.
+<!-- CodeRabbit trigger test -->
