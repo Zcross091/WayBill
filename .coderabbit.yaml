@@ -1,0 +1,258 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review configuration for WayBill.
+# CodeRabbit (https://coderabbit.ai) runs automatically on EVERY pull request,
+# on every push, on any base branch, including drafts. No label, title, author,
+# or branch filters are applied, so no PR escapes review.
+# Branch protection on `main` should require the `CodeRabbit` check for PRs
+# (see CONTRIBUTING.md).
+
+language: en-US
+tone_instructions: >-
+  Be concise, constructive, and specific. Prefer actionable findings over style
+  nitpicks. Review code, correctness, security, tests, docs, and CI equally.
+
+reviews:
+  # `assertive` surfaces every finding; `chill`/`quiet` would hide issues.
+  profile: assertive
+
+  # What gets posted for every PR.
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  review_status: true
+  review_info: true
+  review_details: true
+  review_progress: true
+  collapse_walkthrough: false
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  related_issues: true
+  related_prs: true
+  suggested_labels: true
+  suggested_reviewers: true
+  poem: false
+  in_progress_fortune: false
+  enable_prompt_for_ai_agents: true
+
+  # Commit status check named `CodeRabbit` on every PR commit.
+  commit_status: true
+  fail_commit_status: true
+  # Keep CodeRabbit reviewing only; merge enforcement comes from branch
+  # protection requiring the `CodeRabbit` check. (Do not enable
+  # reviews.auto_approvals, which would let CodeRabbit auto-approve PRs.)
+  request_changes_workflow: false
+
+  # Review every PR: no filters, all branches, drafts included.
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    # Review every push; never pause automatic reviews.
+    auto_pause_after_reviewed_commits: 0
+    drafts: true
+    # Review PRs targeting ANY base branch, not just the default branch.
+    base_branches:
+      - '.*'
+    ignore_title_keywords: []   # skip nothing by title
+    labels: []                  # no label requirements
+    ignore_usernames: []        # review PRs from every author
+
+  # Only skip generated/vendored noise; everything else gets reviewed.
+  path_filters:
+    - '!**/node_modules/**'
+    - '!node_modules/**'
+    - '!**/dist/**'
+    - '!dist/**'
+    - '!src-tauri/target/**'
+    - '!src-tauri/gen/**'
+    - '!src-tauri/icons/**'
+    - '!package-lock.json'
+    - '!src-tauri/Cargo.lock'
+    - '!**/*.snap'
+    - '!**/*.idsig'
+
+  path_instructions:
+    - path: 'src/**/*.{ts,tsx}'
+      instructions: >-
+        React 19 + TypeScript SPA (Vite). Flag type-safety issues, hooks
+        mistakes, broken rendering, accessibility regressions, and state that can
+        corrupt persisted data. Data persists only in window.localStorage; there
+        is no backend, so flag any added network calls or telemetry that send
+        trip or financial data off-device. Check existing storage migration code
+        in src/App.tsx (STORAGE_KEY / LEGACY_STORAGE_KEY) keeps old data loading.
+
+    - path: 'src/utils/settlement.ts'
+      instructions: >-
+        Core split-expense math. Amounts are integer minor units (cents); never
+        introduce floating-point money. Check correctness of per-person balances,
+        minimum-transfer settlement, weighted splitting (Hamilton largest
+        remainder), remainder tie-breaking, rounding, negative amounts, zero
+        expenses, duplicate participants, percentage/share splits, currency
+        conversion, and recorded settlements. Require matching test coverage in
+        src/utils/settlement.test.ts for any logic change.
+
+    - path: 'src/utils/settlement.test.ts'
+      instructions: >-
+        Keep testing real settlement behavior. Flag tests that compare a value
+        to itself, tests that can never fail, or weakened assertions. New
+        settlement rules need explicit tests for rounding remainders and edge
+        cases (empty trips, single traveler, zero-amount expenses).
+
+    - path: 'src/utils/format.ts'
+      instructions: >-
+        Currency formatting and conversion. Check CurrencyCode handling,
+        convertMinorUnits rounding, exchange-rate validation (no NaN/Infinity,
+        no negative rates), and locale formatting. Flag precision loss.
+
+    - path: 'src/types/trip.ts'
+      instructions: >-
+        Shared domain types. Check backwards compatibility with existing
+        localStorage data and any migration in src/App.tsx; renaming or removing
+        fields breaks real users' saved trips. Keep fields optional or migrate.
+
+    - path: 'src/components/**/*.tsx'
+      instructions: >-
+        Presentation components. Check accessibility (labels, keyboard,
+        semantic HTML, contrast hints), correct React patterns, controlled
+        inputs, validation of numeric input, and that expense/settlement numbers
+        shown match src/utils/settlement.ts output. No hardcoded secrets.
+
+    - path: 'src-tauri/**'
+      instructions: >-
+        Tauri v2 shell for desktop + Android. Keep changes minimal and
+        cross-platform. Check Rust correctness, tauri.conf.json validity,
+        capabilities (principle of least privilege), no panic!/unwrap on
+        user-controlled input, no insecure webview settings, CSP correctness,
+        and version/identifier consistency. Release signing uses
+        src-tauri/waybill-release.keystore; never add other keystores, secrets,
+        or passwords. Treat src-tauri/gen/ as generated; do not review it.
+
+    - path: '.github/workflows/**'
+      instructions: >-
+        GitHub Actions. Check triggers, permissions (least privilege; release
+        jobs need contents: write), correct runner shells (bash vs pwsh), path
+        globs (BSD find on macOS has no -maxdepth; Windows shells differ),
+        quoting, injection safety, pinned/safe actions, secrets hygiene
+        (secrets.* never echoed), cache correctness, artifact upload paths, and
+        release tag consistency. Workflows must not disable or skip checks.
+
+    - path: 'site/**'
+      instructions: >-
+        Static marketing site. Check HTML correctness, links to /app/ and
+        releases/latest, accessibility, and that Download buttons point at the
+        GitHub Releases latest page. No injected scripts.
+
+    - path: 'README.md'
+      instructions: >-
+        Keep docs accurate: real asset names, scripts in package.json, platform
+        support, first-launch instructions, and unsigned-build caveats. Flag
+        claims that don't match the repo or workflow.
+
+  # Hard requirements before merge; `error` blocks merging when the check
+  # cannot run/fails and CodeRabbit reports violations. Require `CodeRabbit`
+  # in branch protection for merge enforcement.
+  pre_merge_checks:
+    override_requested_reviewers_only: false
+    title:
+      mode: error
+      requirements: >-
+        Concise, descriptive PR title, ideally conventional format
+        (feat:, fix:, docs:, ci:, chore:, test:, refactor:, perf:).
+        No placeholders like "WIP", "update", or trailing whitespace.
+    description:
+      mode: error
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - mode: error
+        name: Frontend build and typecheck intact
+        instructions: >-
+          PASS unless the diff would break `npm run build` (Vite) or
+          `npm run lint` (tsc --noEmit), or break `npm test`-style verification
+          of src/utils/settlement.test.ts. Check imports, removed exports,
+          renamed components/props, JSON schema, Vite config, TS config.
+      - mode: error
+        name: No new secrets
+        instructions: >-
+          FAIL if the diff adds real secrets: passwords, API keys, tokens,
+          private keys, .jks/.keystore additions, .env files with values,
+          hardcoded credentials in workflows, or secrets printed to logs.
+          (Existing src-tauri/waybill-release.keystore is intentional; don't
+          fail unless the diff changes its contents or adds another keystore.)
+      - mode: error
+        name: Release workflow integrity
+        instructions: >-
+          If .github/workflows/release.yml or src-tauri packaging changes,
+          verify Windows (NSIS/MSI), macOS (universal DMG), and Android
+          (signed APK) artifacts are still produced and uploaded to the release,
+          that permissions stay minimal, and that Pages/site release steps are
+          not removed. FAIL if any platform is dropped or checks disabled.
+      - mode: error
+        name: Data safety and correctness
+        instructions: >-
+          FAIL if the change loses, corrupts, or silently rewrites saved user
+          trips, breaks localStorage migration, changes money math without
+          exact integer arithmetic + tests, or hardcodes exchange rates,
+          currency, participants, or prices without need.
+
+  # Let CodeRabbit run all its available checks on this repo.
+  tools:
+    actionlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    yamllint:
+      enabled: true
+    markdownlint:
+      enabled: true
+    htmlhint:
+      enabled: true
+    eslint:
+      enabled: true
+    oxc:
+      enabled: true
+    biome:
+      enabled: true
+    reactDoctor:
+      enabled: true
+    ast-grep:
+      enabled: true
+    clippy:
+      enabled: true
+    gitleaks:
+      enabled: true
+    trufflehog:
+      enabled: true
+    semgrep:
+      enabled: true
+    opengrep:
+      enabled: true
+    trivy:
+      enabled: true
+    osvScanner:
+      enabled: true
+    checkov:
+      enabled: true
+    zizmor:
+      enabled: true
+    github-checks:
+      enabled: true
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - '**/CONTRIBUTING.md'
+      - '**/README.md'
+      - '**/AGENTS.md'
+  learnings:
+    scope: auto
+  pull_requests:
+    scope: auto
+  issues:
+    scope: auto
+  web_search:
+    enabled: false
