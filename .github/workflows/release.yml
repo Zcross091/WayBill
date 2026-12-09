@@ -98,10 +98,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
+          set -euo pipefail
           TAG="build-${{ github.run_number }}"
-          DMG_PATH=$(find src-tauri/target/release/bundle -name "*.dmg" | head -n 1)
-          echo "DMG_PATH=$DMG_PATH"
-          gh release upload "$TAG" "$DMG_PATH" --clobber
+          echo "--- bundle artifacts ---"
+          find src-tauri/target -type d -name "bundle" -print
+          find src-tauri/target -type f -name "*.dmg" -print
+          DMGS=$(find src-tauri/target -type f -name "*.dmg")
+          if [ -z "$DMGS" ]; then
+            echo "::error::No .dmg produced by the macos build"
+            exit 1
+          fi
+          # shellcheck disable=SC2086
+          gh release upload "$TAG" $DMGS --clobber
 
   # Android APK -> attached to the release.
   build-android:
