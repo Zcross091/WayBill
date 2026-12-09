@@ -9,12 +9,13 @@ name: CodeRabbit Review
 # without a CodeRabbit check. Review details and merge enforcement come from
 # `.coderabbit.yaml` + the `CodeRabbit` check in branch protection.
 #
-# `pull_request_target` runs in the base repo (secrets are available, incl.
-# for fork PRs); this workflow only posts a fixed comment and never checks
-# out or executes untrusted PR code.
+# `pull_request` workflows only post a fixed comment and never check out or
+# execute untrusted PR code. Repo secrets are passed for same-repo PRs; fork
+# PRs fall back to `GITHUB_TOKEN` (CodeRabbit can't review fork PRs on this
+# repo anyway).
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
