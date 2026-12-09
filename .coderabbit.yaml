@@ -168,12 +168,15 @@ reviews:
       mode: warning
     custom_checks:
       - mode: error
-        name: Frontend build and typecheck intact
+        name: Frontend build intact
         instructions: >-
-          PASS unless the diff would break `npm run build` (Vite) or
-          `npm run lint` (tsc --noEmit), or break `npm test`-style verification
-          of src/utils/settlement.test.ts. Check imports, removed exports,
-          renamed components/props, JSON schema, Vite config, TS config.
+          PASS unless the diff would break `npm run build` (Vite). If typecheck
+          is checked, flag only NEW typecheck errors introduced by the diff;
+          pre-existing repo-wide `npm run lint` (tsc --noEmit) failures (e.g.
+          missing `lucide-react` types) don't count. Check imports, removed
+          exports, renamed components/props, JSON schema, Vite config, TS config.
+          If app source changes affect settlement math, verify
+          src/utils/settlement.test.ts coverage.
       - mode: error
         name: No new secrets
         instructions: >-
