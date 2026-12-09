@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           TAG="build-${{ github.run_number }}"
-          DMG_PATH=$(find src-tauri/target/release/bundle -maxdepth 3 -type f -name "*.dmg" | head -n 1)
+          DMG_PATH=$(find src-tauri/target/release/bundle -name "*.dmg" | head -n 1)
           echo "DMG_PATH=$DMG_PATH"
           gh release upload "$TAG" "$DMG_PATH" --clobber
 
