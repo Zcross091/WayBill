@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Waybill — Group Trip Split-Expense Calculator</title>
     <meta
       name="description"
@@ -21,6 +21,22 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* Android/iOS mobile viewport fixes */
+      html,
+      body {
+        overscroll-behavior: contain; /* stop overscroll from pulling down the notification panel / address bar */
+      }
+      body {
+        /* Keep content off the very top edge so it doesn't sit under the notch/system bars */
+        padding-top: env(safe-area-inset-top);
+      }
+      /* Prevent the app from being taller than the stable viewport (avoids 100vh overshoot on mobile browsers) */
+      #root {
+        max-height: 100dvh;
+        height: 100dvh;
+      }
+    </style>
   </head>
   <body class="bg-slate-50 text-slate-900 antialiased selection:bg-blue-100 selection:text-blue-900">
     <div id="root"></div>

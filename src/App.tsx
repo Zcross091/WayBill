@@ -443,7 +443,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-dvh flex bg-slate-50 text-slate-900">
       <Sidebar
         trips={trips}
         activeTrip={activeTrip}
