@@ -108,7 +108,7 @@ Download the latest installer / APK from the [GitHub Releases page](https://gith
 |---|---|---|
 | Windows 10/11 | `WayBill_1.0.0_x64-setup.exe` or `WayBill_1.0.0_x64_en-US.msi` | Run the installer. If SmartScreen warns, choose *More info → Run anyway* (build is unsigned). |
 | macOS (Intel + Apple Silicon) | `WayBill_1.0.0_universal.dmg` | Open the DMG and drag WayBill to Applications. Unsigned: right-click → *Open* the first time, or run `xattr -cr /Applications/WayBill.app`. |
-| Android 7.0+ | `WayBill_1.0.0_universal.apk` | Allow *Install unknown apps* for your browser/file manager, then open the APK. |
+| Android 7.0+ | `WayBill_1.0.0_universal.apk` | Signed release APK. Allow *Install unknown apps* for your browser/file manager, then open the APK. |
 
 The native builds are produced automatically by the [Release workflow](.github/workflows/release.yml) on every push to `main` (and can be re-run manually from the Actions tab).
 
@@ -119,10 +119,23 @@ The native builds are produced automatically by the [Release workflow](.github/w
 # Prerequisites: Rust (rustup), Node.js, and for Android: JDK 17 + Android SDK/NDK
 
 npm run tauri:build        # Windows / macOS / Linux desktop (app + installer)
-npm run tauri:build -- --target aarch64-apple-darwin --no-sign   # macOS (Apple Silicon)
-npm run tauri:android:build -- --apk    # Android APK
+npm run tauri:build -- --target universal-apple-darwin --no-sign   # macOS universal DMG
+npm run tauri:android:build -- --apk    # Android APK (unsigned in a local build)
 npm run tauri:android:dev              # Run on a connected Android device
 ```
+
+To sign a locally built APK the same way CI does:
+
+```bash
+BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+"$BT/zipalign" -p -f 4 "$APK" unsigned-aligned.apk
+"$BT/apksigner" sign --ks src-tauri/waybill-release.keystore \
+  --ks-pass pass:waybill-release --key-pass pass:waybill-release \
+  --ks-key-alias waybill --out WayBill_1.0.0_universal.apk unsigned-aligned.apk
+```
+
+The release keystore (`src-tauri/waybill-release.keystore`) is committed on purpose so every build is signed with the same key and new APKs install over old ones. It is a self-signed sideload key, not a store key.
 
 </details>
 

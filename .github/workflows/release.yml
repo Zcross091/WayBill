@@ -163,6 +163,26 @@ jobs:
           test -d "$ANDROID_HOME/ndk/27.3.13750724" && echo "NDK_OK"
       - run: npx tauri android init --ci
       - run: npm run tauri:android:build -- --apk
+      - name: Sign Android APK
+        run: |
+          set -euo pipefail
+          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK produced by the android build"
+            exit 1
+          fi
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS"
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" unsigned-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks src-tauri/waybill-release.keystore \
+            --ks-pass pass:waybill-release \
+            --key-pass pass:waybill-release \
+            --ks-key-alias waybill \
+            --out "WayBill_${VERSION}_universal.apk" \
+            unsigned-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose "WayBill_${VERSION}_universal.apk"
       - name: Upload Android APK to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -170,10 +190,4 @@ jobs:
           set -euo pipefail
           TAG="build-${{ github.run_number }}"
           VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
-          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "::error::No APK produced by the android build"
-            exit 1
-          fi
-          cp "$APK" "WayBill_${VERSION}_universal.apk"
           gh release upload "$TAG" "WayBill_${VERSION}_universal.apk" --clobber
