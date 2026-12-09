@@ -38,14 +38,17 @@ reviews:
   # Commit status check named `CodeRabbit` on every PR commit.
   commit_status: true
   fail_commit_status: true
-  # CodeRabbit may request changes when it finds problems.
-  # (Legacy alias for reviews.auto_approvals.enabled.)
+  # Keep CodeRabbit reviewing only; merge enforcement comes from branch
+  # protection requiring the `CodeRabbit` check. (Do not enable
+  # reviews.auto_approvals, which would let CodeRabbit auto-approve PRs.)
   request_changes_workflow: false
 
   # Review every PR: no filters, all branches, drafts included.
   auto_review:
     enabled: true
     auto_incremental_review: true
+    # Review every push; never pause automatic reviews.
+    auto_pause_after_reviewed_commits: 0
     drafts: true
     # Review PRs targeting ANY base branch, not just the default branch.
     base_branches:
@@ -146,7 +149,8 @@ reviews:
         claims that don't match the repo or workflow.
 
   # Hard requirements before merge; `error` blocks merging when the check
-  # cannot run/fails, and CodeRabbit will request changes on violations.
+  # cannot run/fails and CodeRabbit reports violations. Require `CodeRabbit`
+  # in branch protection for merge enforcement.
   pre_merge_checks:
     override_requested_reviewers_only: false
     title:

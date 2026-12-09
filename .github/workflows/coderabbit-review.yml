@@ -1,0 +1,38 @@
+name: CodeRabbit Review
+
+# Ensure CodeRabbit reviews EVERY pull request, on every push, on every base
+# branch, including drafts. No paths, labels, titles, or authors are filtered.
+#
+# CodeRabbit's OSS tier skips *automatic* reviews for repositories with fewer
+# than 10 stars; CodeRabbit offers a *manual* trigger instead. This workflow
+# posts `@coderabbitai review` automatically on every PR event so no PR is left
+# without a CodeRabbit check. Review details and merge enforcement come from
+# `.coderabbit.yaml` + the `CodeRabbit` check in branch protection.
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - ready_for_review
+    # No `branches`, `branches-ignore`, `paths`, or `paths-ignore` filters:
+    # PRs targeting any branch on any changes get a CodeRabbit check.
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  trigger-coderabbit-review:
+    name: Trigger CodeRabbit review
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request CodeRabbit review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "@coderabbitai review"
