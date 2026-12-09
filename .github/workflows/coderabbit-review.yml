@@ -8,9 +8,13 @@ name: CodeRabbit Review
 # posts `@coderabbitai review` automatically on every PR event so no PR is left
 # without a CodeRabbit check. Review details and merge enforcement come from
 # `.coderabbit.yaml` + the `CodeRabbit` check in branch protection.
+#
+# `pull_request_target` runs in the base repo (secrets are available, incl.
+# for fork PRs); this workflow only posts a fixed comment and never checks
+# out or executes untrusted PR code.
 
 on:
-  pull_request:
+  pull_request_target:
     types:
       - opened
       - reopened
