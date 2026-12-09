@@ -50,8 +50,29 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="build-${{ github.run_number }}"
+          cat > release-notes.md <<'EOF'
+          WayBill — group trip split-expense calculator, packaged for every platform.
+
+          | Platform | Download |
+          |---|---|
+          | Windows 10/11 | `WayBill_*_x64-setup.exe` (installer) or `WayBill_*_x64_en-US.msi` |
+          | macOS (Intel + Apple Silicon) | `WayBill_*_universal.dmg` |
+          | Android 7.0+ | `WayBill_*_universal.apk` |
+
+          **First launch notes**
+
+          - **Windows:** if SmartScreen appears, choose *More info → Run anyway* (the build is unsigned).
+          - **macOS:** the build is unsigned, so right-click the app → *Open*, or run
+            `xattr -cr /Applications/WayBill.app` once if macOS reports the app is damaged.
+          - **Android:** allow *Install unknown apps* for your browser/file manager, then open the APK.
+
+          The website zip (`waybill-site.zip`) is the web version of the same app.
+          Desktop and Android builds are produced automatically by the Release workflow.
+          EOF
           if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" waybill-site.zip --title "WayBill" --notes "Automated build from commit $GITHUB_SHA" --latest
+            gh release create "$TAG" waybill-site.zip --title "WayBill" --notes-file release-notes.md --latest
+          else
+            gh release edit "$TAG" --notes-file release-notes.md
           fi
           gh release upload "$TAG" waybill-site.zip --clobber
 
@@ -91,8 +112,8 @@ jobs:
       - run: npm ci
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
-      - run: npm run tauri:build -- --target aarch64-apple-darwin --no-sign
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: npm run tauri:build -- --target universal-apple-darwin --no-sign
       - name: Upload macOS bundles to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -100,16 +121,15 @@ jobs:
         run: |
           set -euo pipefail
           TAG="build-${{ github.run_number }}"
-          echo "--- bundle artifacts ---"
-          find src-tauri/target -type d -name "bundle" -print
-          find src-tauri/target -type f -name "*.dmg" -print
-          DMGS=$(find src-tauri/target -type f -name "*.dmg")
-          if [ -z "$DMGS" ]; then
+          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          DMG=$(find src-tauri/target -type f -name "*.dmg" | head -n 1)
+          if [ -z "$DMG" ]; then
             echo "::error::No .dmg produced by the macos build"
+            find src-tauri/target -type d -name bundle -print
             exit 1
           fi
-          # shellcheck disable=SC2086
-          gh release upload "$TAG" $DMGS --clobber
+          cp "$DMG" "WayBill_${VERSION}_universal.dmg"
+          gh release upload "$TAG" "WayBill_${VERSION}_universal.dmg" --clobber
 
   # Android APK -> attached to the release.
   build-android:
@@ -147,5 +167,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
           TAG="build-${{ github.run_number }}"
-          gh release upload "$TAG" $(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk") --clobber
+          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "::error::No APK produced by the android build"
+            exit 1
+          fi
+          cp "$APK" "WayBill_${VERSION}_universal.apk"
+          gh release upload "$TAG" "WayBill_${VERSION}_universal.apk" --clobber

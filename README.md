@@ -104,13 +104,13 @@ All asset photos live in [`site/assets/`](./site/assets/).
 
 Download the latest installer / APK from the [GitHub Releases page](https://github.com/Zcross091/WayBill/releases/latest):
 
-| Platform | File | What it is |
+| Platform | File | Notes |
 |---|---|---|
-| Windows | `WayBill_<version>_x64-setup.exe` (or `.msi`) | NSIS / WiX installer — run and install |
-| macOS | `WayBill_<version>_aarch64.dmg` | Drag the app to Applications |
-| Android | `waybill_<version>_arm64.apk` (or from `src-tauri/gen/android`) | Sideloaded APK — enable "Install from unknown sources" |
+| Windows 10/11 | `WayBill_1.0.0_x64-setup.exe` or `WayBill_1.0.0_x64_en-US.msi` | Run the installer. If SmartScreen warns, choose *More info → Run anyway* (build is unsigned). |
+| macOS (Intel + Apple Silicon) | `WayBill_1.0.0_universal.dmg` | Open the DMG and drag WayBill to Applications. Unsigned: right-click → *Open* the first time, or run `xattr -cr /Applications/WayBill.app`. |
+| Android 7.0+ | `WayBill_1.0.0_universal.apk` | Allow *Install unknown apps* for your browser/file manager, then open the APK. |
 
-The native builds are produced automatically by the [Release workflow](.github/workflows/release.yml) on every push to `main`.
+The native builds are produced automatically by the [Release workflow](.github/workflows/release.yml) on every push to `main` (and can be re-run manually from the Actions tab).
 
 <details>
 <summary>Build the native apps yourself</summary>
