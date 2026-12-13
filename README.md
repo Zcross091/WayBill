@@ -40,7 +40,7 @@ WayBill takes the awkward math out of group travel. Whether you're splitting a h
 - **No sign-up, no account, no card required.** Open it and start a trip.
 - **Data stays on your device.** Nothing uploads to a server; works in airplane mode.
 - **Export any trip as CSV** to keep a copy elsewhere.
-- **Five currencies:** USD, EUR, GBP, CAD, JPY (one per trip).
+- **Six currencies:** USD, EUR, GBP, CAD, JPY, and INR (Indian Rupee) (one per trip).
 
 See the [marketing site](site/index.html) for the full product tour.
 
@@ -57,7 +57,7 @@ See the [marketing site](site/index.html) for the full product tour.
 | Mark transfers paid | Tick each transfer as money moves; balances follow reality, not intentions. |
 | Copy summary / export CSV | Paste a clean settlement into the group chat, or take the whole trip to a spreadsheet. |
 | No account, no cloud | Trips live in your browser. Works offline — exactly when you're on the trip. |
-| Five currencies | USD, EUR, GBP, CAD, JPY — set one per trip and it just works. |
+| Six currencies | USD, EUR, GBP, CAD, JPY, and INR (Indian Rupee) — set one per trip and it just works. |
 
 ---
 

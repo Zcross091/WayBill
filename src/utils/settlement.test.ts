@@ -462,7 +462,7 @@ test('minimum transfers solver handles large groups (>12 unpaired) via greedy fa
 
 test('deterministic stress test across 25 multi-currency trips with odd amounts and partial settlements', () => {
   const rates = createDefaultExchangeRates();
-  const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD'] as const;
+  const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'INR'] as const;
   let seed = 42;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;

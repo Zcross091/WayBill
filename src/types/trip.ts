@@ -6,7 +6,8 @@ export type CurrencyCode =
   | 'CAD'
   | 'CHF'
   | 'AUD'
-  | 'MXN';
+  | 'MXN'
+  | 'INR';
 
 export type ExpenseCategory = 'lodging' | 'meals' | 'transit' | 'other';
 

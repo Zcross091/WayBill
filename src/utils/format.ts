@@ -75,6 +75,14 @@ export const CURRENCY_META: Record<CurrencyCode, CurrencyMeta> = {
     decimals: 2,
     defaultPerUsd: 19.5,
   },
+  INR: {
+    code: 'INR',
+    symbol: '₹',
+    label: 'INR (₹)',
+    name: 'Indian Rupee',
+    decimals: 2,
+    defaultPerUsd: 86.5,
+  },
 };
 
 export const CURRENCY_CODES: CurrencyCode[] = Object.keys(
@@ -198,7 +206,7 @@ export function parseAmountToMinor(
   raw: string,
   currency: CurrencyCode
 ): number | null {
-  const cleaned = raw.trim().replace(/[$,€£¥,\s]|CA\$|MX\$|A\$|CHF/gi, '');
+  const cleaned = raw.trim().replace(/[$,€£¥₹,\s]|CA\$|MX\$|A\$|CHF/gi, '');
   if (!cleaned) return null;
   const decimals = CURRENCY_META[currency].decimals;
   const pattern =
@@ -217,7 +225,7 @@ export function parseNonNegativeToMinor(
   raw: string,
   currency: CurrencyCode
 ): number | null {
-  const cleaned = raw.trim().replace(/[$,€£¥,\s]|CA\$|MX\$|A\$|CHF/gi, '');
+  const cleaned = raw.trim().replace(/[$,€£¥₹,\s]|CA\$|MX\$|A\$|CHF/gi, '');
   if (cleaned === '') return 0;
   const decimals = CURRENCY_META[currency].decimals;
   const pattern =
