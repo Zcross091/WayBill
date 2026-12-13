@@ -1,261 +1,207 @@
-# WayBill — Group Trip Split-Expense Calculator
+# WayBill
 
-Split shared lodging, meals, and transit receipts across friends with live per-person balances and minimum settlement transfers.
+**Offline-first group trip split-expense calculator for Windows, macOS, and the web.**
 
-WayBill is a free, no-sign-up group trip expense calculator. Log who paid what, pick exactly who participated in each shared cost, split equally or by exact amounts, and let WayBill compute the fewest direct transfers needed to settle everyone up. Works offline — your trip data stays in your browser, never on a server.
+[![License: MIT](https://img.shields.io/badge/License-MIT-16a34a.svg)](./LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-1d4ed8.svg)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178c6.svg)](https://www.typescriptlang.org/)
+[![Vite 8](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vite.dev/)
+[![Tauri v2 Desktop](https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS-16a34a.svg)](https://v2.tauri.app/distribute/distribution/)
 
-[Download the app →](https://github.com/Zcross091/WayBill/releases/latest) | [Marketing site](https://zcross091.github.io/WayBill/)
+WayBill tracks shared lodging, meals, transit, and activity receipts across friends, maintains live per-person balances in exact smallest-unit integer arithmetic, and computes the minimum number of direct transfers required to settle every balance to zero.
 
----
+**Zero backend server. Zero accounts. Zero cloud sync. Your trip ledger stays on your desktop machine and works completely offline.**
 
-### Badges
-
-![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
-![React 19](https://img.shields.io/badge/react-19-blue.svg)
-![Vite](https://img.shields.io/badge/vite-8-yellow.svg)
-![Tailwind CSS](https://img.shields.io/badge/tailwind-4.3-38bdf8.svg)
-
----
-
-## Table of contents
-
-- [What WayBill does](#what-waybill-does)
-- [Key features](#key-features)
-- [How it works](#how-it-works)
-- [Screenshots / slides](#screenshots--slides)
-- [Tech stack](#tech-stack)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project structure](#project-structure)
-- [Contributing](#contributing)
-- [License](#license)
-- [SEO / discoverability](#seo--discoverability)
+[Download Desktop App (Windows & macOS)](https://github.com/Zcross091/WayBill/releases/latest) · [Live Website](https://zcross091.github.io/WayBill/) · [Changelog](./CHANGELOG.md)
 
 ---
 
-## What WayBill does
+## Table of Contents
 
-WayBill takes the awkward math out of group travel. Whether you're splitting a hotel, a dinner, or a train ticket, you log each shared receipt once, choose who was in on it, and WayBill keeps live per-person balances. When it's time to settle up, it computes the **minimum number of direct person-to-person transfers** to bring every balance to zero — so no one chases the whole group.
-
-- **No sign-up, no account, no card required.** Open it and start a trip.
-- **Data stays on your device.** Nothing uploads to a server; works in airplane mode.
-- **Export any trip as CSV** to keep a copy elsewhere.
-- **Six currencies:** USD, EUR, GBP, CAD, JPY, and INR (Indian Rupee) (one per trip).
-
-See the [marketing site](site/index.html) for the full product tour.
+- [Key Capabilities](#key-capabilities)
+- [Offline-First Architecture & Privacy](#offline-first-architecture--privacy)
+- [Accounting & Settlement Guarantees](#accounting--settlement-guarantees)
+- [Screenshots](#screenshots)
+- [Desktop Downloads](#desktop-downloads)
+- [Local Development](#local-development)
+- [Building the Desktop Apps](#building-the-desktop-apps)
+- [Testing & Quality Checks](#testing--quality-checks)
+- [Optional Client-Side Trip Map](#optional-client-side-trip-map)
+- [Technology Stack](#technology-stack)
+- [Security, Contributing & License](#security-contributing--license)
 
 ---
 
-## Key features
+## Key Capabilities
 
-| Feature | What it means |
+| Capability | Description |
 |---|---|
-| Participant-picker splitting | Every receipt has its own participant list — solo costs never dilute the group tab. |
-| Equal or exact amounts | Split evenly in one tap, or type precise shares when the bill isn't fair-and-square. |
-| Live per-person balances | Every receipt updates everyone's balance instantly, accurate to the cent. |
-| Fewest transfers, provably | Up to 12 people, WayBill settles with the minimum number of direct payments. |
-| Mark transfers paid | Tick each transfer as money moves; balances follow reality, not intentions. |
-| Copy summary / export CSV | Paste a clean settlement into the group chat, or take the whole trip to a spreadsheet. |
-| No account, no cloud | Trips live in your browser. Works offline — exactly when you're on the trip. |
-| Six currencies | USD, EUR, GBP, CAD, JPY, and INR (Indian Rupee) — set one per trip and it just works. |
+| **Participant-Level Splitting** | Choose exactly who participated in each receipt so solo or subgroup costs never dilute the rest of the trip. |
+| **Equal & Exact Splits** | Split evenly in one tap or enter exact per-person shares with live sum validation. |
+| **Smallest-Unit Integer Math** | All calculations run in integer minor units (cents / whole yen) so rounding never leaves a cent unaccounted for. |
+| **9 Currencies & Cross-Border FX** | Log receipts in **USD, EUR, GBP, JPY, CAD, CHF, AUD, MXN, or INR**, automatically converted into one base settlement currency with customizable trip exchange rates and per-receipt FX overrides. |
+| **Minimum-Transfer Settlement** | Computes the fewest direct person-to-person payments needed to settle every balance to zero (provably optimal up to 12 travelers; exact zero-sum greedy solver for larger groups). |
+| **Post-Settlement Edit Guard** | Editing or deleting a receipt after transfers have been marked paid prompts whether to adjust live balances (generating refund transfers automatically if someone overpaid) or reset recorded payments. |
+| **Offline-Resilient Trip Map** | Dedicated **Map** tab plots tagged receipt venues with category/traveler filters via client-side Google Maps when online, and degrades seamlessly into a cached venue ledger when offline. |
+| **Receipt Photos & CSV Export** | Attach compressed receipt photos locally, inspect them in a lightbox, copy a plain-text settlement summary, or export the full trip ledger to CSV. |
 
 ---
 
-## How it works
+## Offline-First Architecture & Privacy
 
-1. **Create the trip.** Name it, add every traveler, pick a currency. That's the whole setup.
-2. **Log receipts as they happen.** For each shared cost, tick exactly who was in on it and split equally or by exact amounts.
-3. **Settle up in one go.** WayBill works out the minimum number of direct payments to bring every balance to zero — then you mark them paid as money moves.
+WayBill is engineered as a **100% static client-side application** packaged natively as **desktop apps for Windows and macOS** via Tauri v2 and deployable as a static web app:
+
+- **No backend server required:** Running WayBill on a desktop OS or in a browser requires no API server, database, or background daemon.
+- **No accounts or telemetry:** Trip records, exchange rates, receipt photos, and cached venue labels persist strictly in device-local storage with automatic schema migration across versions.
+- **Airplane-mode ready:** Creating trips, logging multi-currency receipts, calculating minimum transfers, recording payments, and exporting CSVs operate identically without an internet connection.
+
+> **Supported platforms:** Windows 10/11 (x64) and macOS (Apple Silicon + Intel) desktop builds, plus the static web app. Android support was removed in favor of desktop-only distribution.
 
 ---
 
-## Screenshots / slides
+## Accounting & Settlement Guarantees
 
-The five asset photos below are available as a slideshow gallery on the [marketing site](/site/gallery.html) and inline here:
+Financial correctness is treated as a first-class invariant and verified by automated unit tests:
 
-| Slide | Description |
+1. **Zero Floating-Point Money:** Every amount is parsed and stored as an integer count of the currency's smallest unit (`decimals = 2` for USD/EUR/GBP/CAD/CHF/AUD/MXN/INR; `decimals = 0` for JPY).
+2. **Deterministic Remainder Allocation:** Indivisible splits (e.g., `$10.00` or `¥1,000` split 3 ways) use largest-remainder allocation with deterministic **non-payer-first** tie-breaking so shares always sum strictly to the receipt total.
+3. **Zero-Sum Settlement Graph:** Net balances across all travelers always sum to exactly `0`. The settlement engine pairs exact canceling balances first, partitions disjoint zero-sum subgroups via subset-sum dynamic programming (up to 12 travelers) to guarantee the minimum possible transfer count, and falls back cleanly to a largest-debtor/largest-creditor matcher for larger groups.
+
+---
+
+## Screenshots
+
+| Overview | Receipts Ledger |
 |---|---|
-| ![Trip overview](./site/assets/shot-overview.png) | Overview — spend, balances, and the transfer plan, all on one screen. |
-| ![Travelers](./site/assets/shot-travelers.png) | Travelers — who's ahead, who's behind, live. |
-| ![Receipts](./site/assets/shot-receipts.png) | Receipts — pick exactly who shared the cost. |
-| ![Settle up](./site/assets/shot-settle.png) | Settle up — the fewest transfers, markable one by one. |
-| ![Social preview](./site/assets/og-image.png) | Social preview image used for link previews. |
-
-**View the full slideshow:** [site/gallery.html](./site/gallery.html)
-
-All asset photos live in [`site/assets/`](./site/assets/).
+| ![WayBill trip overview](./site/assets/shot-overview.png) | ![WayBill receipts ledger](./site/assets/shot-receipts.png) |
+| **Travelers & Live Balances** | **Minimum-Transfer Settlement** |
+| ![WayBill travelers balances](./site/assets/shot-travelers.png) | ![WayBill settlement transfers](./site/assets/shot-settle.png) |
 
 ---
 
-## Tech stack
+## Desktop Downloads
 
-- **React 19** + **Vite 8** — the expense calculator SPA (builds to `dist/`, served under `/app`)
-- **Tailwind CSS v4** — design tokens (slate-50 bg, slate-900 text, blue-700 primary)
-- **Express** — tiny ESM server: `site/` marketing at root, SPA at `/app`
-- **Three.js (CDN)** — subtle hero background on the marketing homepage
-- **TypeScript** — strict types for trips, expenses, currencies, and settlement math
-- **lucide-react** — icons; **motion** — animations
+Pre-built desktop installers are published automatically on every release via GitHub Actions:
 
----
-
-## Installation
-
-### Native app (Windows / macOS / Android)
-
-Download the latest installer / APK from the [GitHub Releases page](https://github.com/Zcross091/WayBill/releases/latest):
-
-| Platform | File | Notes |
+| Artifact | Target | Installation Notes |
 |---|---|---|
-| Windows 10/11 | `WayBill_1.0.0_x64-setup.exe` or `WayBill_1.0.0_x64_en-US.msi` | Run the installer. If SmartScreen warns, choose *More info → Run anyway* (build is unsigned). |
-| macOS (Intel + Apple Silicon) | `WayBill_1.0.0_universal.dmg` | Open the DMG and drag WayBill to Applications. Unsigned: right-click → *Open* the first time, or run `xattr -cr /Applications/WayBill.app`. |
-| Android 7.0+ | `WayBill_1.0.0_universal.apk` | Signed release APK. Allow *Install unknown apps* for your browser/file manager, then open the APK. |
+| `WayBill_*_x64-setup.exe` / `WayBill_*_x64_en-US.msi` | Windows 10/11 (x64) | NSIS installer or MSI package. If SmartScreen appears, choose *More info → Run anyway* (the installer is unsigned). |
+| `WayBill_*_universal.dmg` | macOS (Apple Silicon + Intel) | Right-click the app → *Open*, or run `xattr -cr /Applications/WayBill.app` once if Gatekeeper warns about an unidentified developer (the bundle is unsigned). |
 
-The native builds are produced automatically by the [Release workflow](.github/workflows/release.yml) on every push to `main` (and can be re-run manually from the Actions tab).
+Download the latest release from the [GitHub Releases](https://github.com/Zcross091/WayBill/releases/latest) page.
 
-<details>
-<summary>Build the native apps yourself</summary>
+---
 
-```bash
-# Prerequisites: Rust (rustup), Node.js, and for Android: JDK 17 + Android SDK/NDK
+## Local Development
 
-npm run tauri:build        # Windows / macOS / Linux desktop (app + installer)
-npm run tauri:build -- --target universal-apple-darwin --no-sign   # macOS universal DMG
-npm run tauri:android:build -- --apk    # Android APK (unsigned in a local build)
-npm run tauri:android:dev              # Run on a connected Android device
-```
+### Prerequisites
 
-To sign a locally built APK the same way CI does:
+- **Node.js** 20+ (22 LTS recommended)
+- **npm** 10+
+
+### Quick Start (Web Preview)
 
 ```bash
-BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-"$BT/zipalign" -p -f 4 "$APK" unsigned-aligned.apk
-"$BT/apksigner" sign --ks src-tauri/waybill-release.keystore \
-  --ks-pass pass:waybill-release --key-pass pass:waybill-release \
-  --ks-key-alias waybill --out WayBill_1.0.0_universal.apk unsigned-aligned.apk
-```
-
-The release keystore (`src-tauri/waybill-release.keystore`) is committed on purpose so every build is signed with the same key and new APKs install over old ones. It is a self-signed sideload key, not a store key.
-
-</details>
-
-### Web app (no install)
-
-```bash
-# Clone the repo
 git clone https://github.com/Zcross091/WayBill.git
 cd WayBill
-
-# Install dependencies
 npm install
-
-# Start the dev server (Vite on :3000)
 npm run dev
-
-# Open the app
-open http://localhost:3000/app/
-
-# Marketing homepage
-open http://localhost:3000/
 ```
 
-Available scripts:
+Open [http://localhost:3000](http://localhost:3000) in your browser. No backend server or environment variables are required to run WayBill offline.
 
-| Script | Purpose |
+### Available Scripts
+
+| Command | Description |
 |---|---|
-| `npm run dev` | Start Vite dev server on port 3000 |
-| `npm run build` | Build the SPA to `dist/` (base `/app/`) |
-| `npm run build:tauri` | Build the SPA the way Tauri expects (base `/`) |
-| `npm run preview` | Preview the production build |
-| `npm run clean` | Remove `dist/` |
-| `npm run lint` | Type-check with `tsc --noEmit` |
-| `npm run tauri` | Run the Tauri CLI (dev / build / android / ios) |
-| `npm run tauri:dev` | Run the desktop app in dev mode |
-| `npm run tauri:build` | Build the desktop app (Windows / macOS / Linux) |
-| `npm run tauri:android` | Run the Tauri CLI for Android (`dev`, `build`, `run`) |
-| `npm run tauri:android:build` | Build the Android APK (`-- --apk`) |
-| `npm run tauri:android:dev` | Run on a connected Android device |
-
-Environment: copy `.env.example` to `.env` and set `GEMINI_API_KEY` / `APP_URL` if you use AI features. `.env` is gitignored — never commit real secrets.
+| `npm run dev` | Start the Vite development server on `http://localhost:3000` |
+| `npm run build` | Build the static production web bundle to `dist/` (base `/app/`) |
+| `npm run build:tauri` | Build the static production bundle for the desktop WebView (base `/`) |
+| `npm run preview` | Preview the built production bundle locally |
+| `npm run lint` | Run strict TypeScript type-checking (`tsc --noEmit`) |
+| `npm test` | Run all Node unit tests for settlement math, FX rounding, and map caching |
+| `npm run clean` | Remove the `dist/` build directory |
+| `npm run tauri:dev` | Run WayBill live in a desktop (Windows/macOS) window |
+| `npm run tauri:build` | Build desktop release bundles for the current host OS |
 
 ---
 
-## Usage
+## Building the Desktop Apps
 
-1. Open `http://localhost:3000/app/`.
-2. Create a trip, add travelers, choose a currency.
-3. Add receipts: description, amount, category, payer, date, and who participated.
-4. Watch live per-person balances update.
-5. Review the minimum-transfer settlement plan and mark transfers paid as money moves.
-6. Copy the settlement summary to the group chat or export the trip as CSV.
+WayBill uses [Tauri v2](https://v2.tauri.app/) for **desktop** native packaging — Windows (NSIS installer + MSI) and macOS (universal DMG).
 
----
+### Prerequisites
 
-## Project structure
+- [Rust toolchain (`rustup`)](https://rustup.rs/)
+- **Windows:** Visual Studio Build Tools with the C++ workload, plus the Microsoft WebView2 runtime
+- **macOS:** Xcode Command Line Tools
 
-```
-WayBill/
-├── site/                    # Public marketing website (plain HTML/CSS/JS)
-│   ├── index.html           # Marketing homepage (SEO, JSON-LD, OG tags)
-│   ├── styles.css           # Custom CSS mirroring app design tokens
-│   ├── hero-three.js        # Three.js hero background (CDN)
-│   ├── gallery.html         # Slideshow gallery of the 5 asset photos
-│   ├── assets/              # Asset photos & screenshots (PNG)
-│   │   ├── og-image.png
-│   │   ├── shot-overview.png
-│   │   ├── shot-travelers.png
-│   │   ├── shot-receipts.png
-│   │   └── shot-settle.png
-│   ├── sitemap.xml
-│   └── robots.txt
-├── server.js                # Express server: / → site/, /app/* → SPA
-├── src/                     # React SPA (expense calculator)
-│   ├── App.tsx, main.tsx, index.css
-│   ├── components/          # Overview, Settlement, Receipts, Travelers, etc.
-│   ├── types/trip.ts        # Data model (Trip, Expense, SplitMode, ...)
-│   ├── utils/settlement.ts  # Settlement math (Hamilton's Largest Remainder, min transfers)
-│   ├── utils/format.ts      # Currency formatting, parsing, exchange rates
-│   └── utils/settlement.test.ts
-├── index.html               # SPA entry (mounted at /app)
-├── vite.config.ts           # Vite + Tailwind v4 + React plugin
-├── package.json
-├── tsconfig.json
-├── .env.example
-├── .gitignore
-├── README.md                # this file (SEO-optimized)
-├── LICENSE                  # MIT License
-├── CONTRIBUTING.md          # Contribution guidelines
-├── SECURITY.md              # Security policy
-└── CHANGELOG.md             # Historical changes
+### Build Commands
+
+```bash
+# Run WayBill live in a desktop window on your host OS
+npm run tauri:dev
+
+# Build release bundles for the current host OS (NSIS/MSI on Windows, DMG on macOS)
+npm run tauri:build
+
+# Cross-build a universal macOS (Apple Silicon + Intel) DMG explicitly
+npm run tauri:build -- --target universal-apple-darwin --no-sign
 ```
 
----
+### Release Builds in GitHub Actions
 
-## Contributing
+Windows and macOS desktop installers are produced automatically by the Release workflow on every push to `main` (and manually via *workflow_dispatch*). The workflow:
 
-Contributions are welcome! See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for how to report bugs, propose features, and submit pull requests. Please follow the existing code style and run `npm run lint` before submitting.
+- Builds and uploads the Windows **NSIS + MSI** packages (`build-windows` job on `windows-latest`).
+- Builds and uploads the universal macOS **DMG** (`build-macos` job on `macos-latest`).
+- Builds the static website archive and attaches `waybill-site.zip` to the same release.
 
----
-
-## License
-
-WayBill is released under the [MIT License](./LICENSE). You are free to use, modify, and distribute it. Paid features may be added in the future — see the roadmap note below.
-
-> **Roadmap note:** Paid features are planned for a later release and are not part of this version. The core trip-splitting functionality remains free and offline-first.
+> **Note:** Builds are unsigned by default. On Windows, SmartScreen may prompt you to *Run anyway*; on macOS, right-click the app → *Open* (or `xattr -cr /Applications/WayBill.app`) to bypass the first-launch Gatekeeper warning.
 
 ---
 
-## SEO / discoverability
+## Testing & Quality Checks
 
-This repository is optimized for discovery:
+Run the automated test suite and TypeScript verification before opening a pull request:
 
-- **Marketing homepage** at `site/index.html` with semantic HTML5, meta title/description, Open Graph, Twitter card, canonical URL, and JSON-LD (`Organization`, `WebApplication`, `FAQPage`).
-- **Sitemap** at `site/sitemap.xml` and **robots.txt** at `site/robots.txt`.
-- **README** uses descriptive headings and keywords (split expenses, group trip, settle up, lodging meals transit, minimum transfers) for GitHub and search discovery.
-- **Asset photos** are exposed as a slideshow gallery at `site/gallery.html` with descriptive `alt` text on every image.
+```bash
+npm test
+npm run lint
+npm run build
+```
 
-Replace `example.com` references were swapped to `https://zcross091.github.io/WayBill/` in `site/index.html`, `site/sitemap.xml`, `site/robots.txt`, and the JSON-LD before going live.
+Test suites cover:
+- Smallest-unit integer rounding across 2-decimal and 0-decimal currencies (`USD`, `EUR`, `GBP`, `JPY`, `CAD`, `CHF`, `AUD`, `MXN`, `INR`)
+- Multi-currency conversion and per-receipt FX overrides without penny drift
+- Post-settlement expense edits, deletions, and automatic refund adjustments
+- Globally optimal minimum-transfer settlement and randomized multi-currency stress tests
+- Map venue filtering, spend aggregation, and 30-day coordinate cache TTL enforcement
 
 ---
 
-Built for real group travel. Stop doing trip math in a group chat — open WayBill and let the receipts handle themselves.
+## Optional Client-Side Trip Map
+
+The **Map** tab integrates **Google Maps Platform** strictly client-side via `@vis.gl/react-google-maps` (Maps JavaScript API + Places API (New)).
+
+- **Zero server required:** Map tiles and Places lookups run directly from the desktop app or browser when online.
+- **Graceful offline fallback:** Without an internet connection (or without `VITE_GOOGLE_MAPS_API_KEY` configured), the Map tab automatically switches to a local **Cached Trip Venues** ledger so receipts and venue labels remain fully accessible offline.
+- **Configuration:** Copy `.env.example` to `.env` and set `VITE_GOOGLE_MAPS_API_KEY`. Always restrict browser keys to your allowed origins and only the **Maps JavaScript API** and **Places API (New)**.
+
+---
+
+## Technology Stack
+
+- **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4
+- **Mapping (Optional Client-Side):** `@vis.gl/react-google-maps` (Maps JavaScript API, `AdvancedMarker`, Places API (New))
+- **Desktop Packaging:** Tauri v2 (Windows NSIS + MSI, macOS universal DMG)
+- **Icons & Motion:** `lucide-react`, `motion`
+- **Testing:** Node built-in test runner (`node:test`) via `tsx`
+
+---
+
+## Security, Contributing & License
+
+- **Security:** See [`SECURITY.md`](./SECURITY.md) for responsible disclosure guidelines. Never commit `.env` files or API keys.
+- **Contributing:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for development workflow and pull request guidelines.
+- **License:** Distributed under the [MIT License](./LICENSE).
