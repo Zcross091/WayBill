@@ -519,6 +519,9 @@ h2 {
   .header-inner {
     height: 56px;
   }
+  .site-nav {
+    display: none;
+  }
   .hero-actions {
     flex-direction: column;
   }
@@ -534,11 +537,88 @@ h2 {
   }
   .screens-grid {
     grid-template-columns: 1fr;
+    gap: 1rem;
   }
   .feature-grid {
     grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  .feature {
+    padding: 1.5rem;
+  }
+  .screen-card img {
+    max-height: 220px;
+  }
+  .section {
+    padding: 1.5rem 0;
+  }
+  .hero {
+    padding: 1.5rem 0;
+  }
+  .cta-band {
+    padding: 1.5rem 0;
+  }
+  .site-footer {
+    padding: 1.5rem 0 1rem;
   }
   .footer-inner {
     gap: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 0 1rem;
+  }
+  .header-inner {
+    height: 52px;
+  }
+  .wordmark {
+    font-size: 1.25rem;
+  }
+  .wordmark-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+  .btn {
+    height: 48px;
+    min-height: 48px;
+    font-size: 1rem;
+    padding: 0 1.25rem;
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 9vw, 2.75rem);
+  }
+  .hero-sub {
+    font-size: 1rem;
+  }
+  .section {
+    padding: 1rem 0;
+  }
+  .hero {
+    padding: 1rem 0;
+  }
+  .cta-band {
+    padding: 1rem 0;
+  }
+  .screens-grid {
+    gap: 0.75rem;
+  }
+  .feature-grid {
+    gap: 0.75rem;
+  }
+  .feature {
+    padding: 1.25rem;
+  }
+  .screen-card img {
+    max-height: 180px;
+  }
+  .footer-inner {
+    gap: 0.75rem;
+  }
+  .footer-nav {
+    gap: 1rem;
+    font-size: 0.9rem;
   }
 }
