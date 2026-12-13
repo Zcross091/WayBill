@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { TRIP_COVER_ASSET } from '../data/photoAssets';
 import type { CurrencyCode } from '../types/trip';
 import { CURRENCY_META } from '../utils/format';
 import { parseTravelerNames } from '../utils/settlement';
+import { ResilientPhoto } from './ResilientPhoto';
 
 interface NewTripModalProps {
   open: boolean;
@@ -11,6 +13,7 @@ interface NewTripModalProps {
     name: string;
     currency: CurrencyCode;
     travelerNames: string[];
+    coverPhotoUrl?: string;
   }) => void;
 }
 
@@ -22,6 +25,7 @@ export function NewTripModal({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [friendsInput, setFriendsInput] = useState('');
+  const [useCoverPhoto, setUseCoverPhoto] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -29,6 +33,7 @@ export function NewTripModal({
     setName('');
     setCurrency('USD');
     setFriendsInput('');
+    setUseCoverPhoto(true);
     setError('');
   }, [open]);
 
@@ -61,6 +66,7 @@ export function NewTripModal({
       name: trimmedName,
       currency,
       travelerNames,
+      coverPhotoUrl: useCoverPhoto ? TRIP_COVER_ASSET.src : undefined,
     });
     onClose();
   };
@@ -156,6 +162,29 @@ export function NewTripModal({
               placeholder="Alex, Jordan, Sam, Riley"
               className="w-full p-3 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
             />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <label
+              htmlFor="new-trip-cover"
+              className="flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer select-none"
+            >
+              <input
+                id="new-trip-cover"
+                type="checkbox"
+                checked={useCoverPhoto}
+                onChange={(e) => setUseCoverPhoto(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+              />
+              <span>Include trip cover photo</span>
+            </label>
+            {useCoverPhoto && (
+              <ResilientPhoto
+                src={TRIP_COVER_ASSET.src}
+                alt={TRIP_COVER_ASSET.alt}
+                className="h-9 w-16 rounded-md object-cover border border-slate-200 shrink-0"
+              />
+            )}
           </div>
 
           {error && (

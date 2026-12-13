@@ -36,6 +36,8 @@ export interface Expense {
   exactSharesMinor?: Record<string, number>;
   date: string; // YYYY-MM-DD
   note?: string;
+  /** Optional mobile photo URL (generated asset path or compressed data URL) */
+  photoUrl?: string;
 }
 
 export interface RecordedSettlement {
@@ -51,6 +53,8 @@ export interface RecordedSettlement {
 export interface Trip {
   id: string;
   name: string;
+  /** Optional mobile-ready 16:9 cover photo for trip header */
+  coverPhotoUrl?: string;
   /** Base / settlement currency in which balances and transfers are computed */
   currency: CurrencyCode;
   /** Exchange rates expressed as currency units per 1 USD (USD is always 1) */

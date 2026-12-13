@@ -12,6 +12,7 @@ import {
   formatShortDate,
   getInitials,
 } from '../utils/format';
+import { ResilientPhoto } from './ResilientPhoto';
 import type { WorkspaceView } from './Sidebar';
 
 interface OverviewViewProps {
@@ -20,6 +21,7 @@ interface OverviewViewProps {
   onNavigate: (view: WorkspaceView) => void;
   onOpenAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
+  onViewPhoto: (expense: Expense) => void;
   onRecordSettlement: (transfer: SettlementTransfer) => void;
   onDismissPostSettlementNotice: () => void;
 }
@@ -37,6 +39,7 @@ export function OverviewView({
   onNavigate,
   onOpenAddExpense,
   onEditExpense,
+  onViewPhoto,
   onRecordSettlement,
   onDismissPostSettlementNotice,
 }: OverviewViewProps) {
@@ -44,6 +47,7 @@ export function OverviewView({
   const recentExpenses = [...trip.expenses]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 5);
+  const photoCount = trip.expenses.filter((e) => Boolean(e.photoUrl)).length;
 
   const hasExpenses = trip.expenses.length > 0;
   const multiCurrencyNote =
@@ -52,28 +56,88 @@ export function OverviewView({
       : '';
 
   return (
-    <div className="space-y-8">
-      {/* Page Title */}
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            {trip.name}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {trip.travelers.length} travelers
-            <span aria-hidden="true"> · </span>
-            {calc.expenseCount}{' '}
-            {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
-            <span aria-hidden="true"> · </span>
-            {calc.transfers.length === 0
-              ? 'All balances settled'
-              : `${calc.transfers.length} ${
-                  calc.transfers.length === 1 ? 'transfer' : 'transfers'
-                } to settle`}
-            {multiCurrencyNote}
-          </p>
+    <div className="space-y-6 sm:space-y-8">
+      {/* Trip Header / Cover Banner */}
+      {trip.coverPhotoUrl ? (
+        <section
+          aria-label="Trip cover header"
+          className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 min-h-[196px] sm:h-48 lg:h-52"
+        >
+          <ResilientPhoto
+            src={trip.coverPhotoUrl}
+            alt={`Cover photograph for ${trip.name}`}
+            fallbackLabel={trip.name}
+            loading="eager"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-slate-950/15"
+            aria-hidden="true"
+          />
+          <div className="relative z-10 h-full min-h-[196px] sm:min-h-0 p-4 sm:p-6 flex flex-col justify-end sm:flex-row sm:items-end sm:justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
+                {trip.name}
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-slate-200 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                <span>{trip.travelers.length} travelers</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {calc.expenseCount}{' '}
+                  {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
+                </span>
+                {photoCount > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {photoCount} {photoCount === 1 ? 'photo' : 'photos'}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>
+                  {calc.transfers.length === 0
+                    ? 'All balances settled'
+                    : `${calc.transfers.length} ${
+                        calc.transfers.length === 1 ? 'transfer' : 'transfers'
+                      } to settle`}
+                </span>
+                {multiCurrencyNote && <span>{multiCurrencyNote}</span>}
+              </p>
+            </div>
+            {photoCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('receipts')}
+                className="self-start sm:self-auto text-xs font-medium text-white/95 hover:text-white underline underline-offset-4 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white rounded"
+              >
+                Browse {photoCount} receipt {photoCount === 1 ? 'photo' : 'photos'}
+              </button>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              {trip.name}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              {trip.travelers.length} travelers
+              <span aria-hidden="true"> · </span>
+              {calc.expenseCount}{' '}
+              {calc.expenseCount === 1 ? 'receipt' : 'receipts'}
+              <span aria-hidden="true"> · </span>
+              {calc.transfers.length === 0
+                ? 'All balances settled'
+                : `${calc.transfers.length} ${
+                    calc.transfers.length === 1 ? 'transfer' : 'transfers'
+                  } to settle`}
+              {multiCurrencyNote}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Post-Settlement Change Notice Banner */}
       {trip.lastPostSettlementChange && (
@@ -511,28 +575,44 @@ export function OverviewView({
                 return (
                   <li
                     key={expense.id}
-                    className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                    className="px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/70 transition-colors"
                   >
-                    <div className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onEditExpense(expense)}
-                        className="text-left text-sm font-medium text-slate-900 hover:text-blue-700 transition-colors truncate block max-w-full"
-                      >
-                        {expense.title}
-                      </button>
-                      <div className="mt-0.5 text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
-                        <span>{CATEGORY_LABELS[expense.category]}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{formatShortDate(expense.date)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>Paid by {payerName}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Split {splitCount}{' '}
-                          {splitCount === 1 ? 'way' : 'ways'}
-                          {expense.splitMode === 'exact' ? ' (exact)' : ''}
-                        </span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      {expense.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => onViewPhoto(expense)}
+                          aria-label={`View mobile photo for ${expense.title}`}
+                          className="h-11 w-11 rounded-lg overflow-hidden border border-slate-200 shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        >
+                          <ResilientPhoto
+                            src={expense.photoUrl}
+                            alt={`Photo for ${expense.title}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      )}
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => onEditExpense(expense)}
+                          className="text-left text-sm font-medium text-slate-900 hover:text-blue-700 transition-colors truncate block max-w-full"
+                        >
+                          {expense.title}
+                        </button>
+                        <div className="mt-0.5 text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
+                          <span>{CATEGORY_LABELS[expense.category]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatShortDate(expense.date)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>Paid by {payerName}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            Split {splitCount}{' '}
+                            {splitCount === 1 ? 'way' : 'ways'}
+                            {expense.splitMode === 'exact' ? ' (exact)' : ''}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

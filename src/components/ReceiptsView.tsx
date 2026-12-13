@@ -16,12 +16,14 @@ import {
   formatShortDate,
 } from '../utils/format';
 import { computeExpenseBaseBreakdown } from '../utils/settlement';
+import { ResilientPhoto } from './ResilientPhoto';
 
 interface ReceiptsViewProps {
   trip: Trip;
   onOpenAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
   onDeleteExpense: (expense: Expense) => void;
+  onViewPhoto: (expense: Expense) => void;
 }
 
 type CategoryFilter = 'all' | ExpenseCategory;
@@ -31,6 +33,7 @@ export function ReceiptsView({
   onOpenAddExpense,
   onEditExpense,
   onDeleteExpense,
+  onViewPhoto,
 }: ReceiptsViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -84,6 +87,14 @@ export function ReceiptsView({
     ...CATEGORY_ORDER.map((cat) => ({ id: cat, label: CATEGORY_LABELS[cat] })),
   ];
 
+  const photoExpenses = useMemo(
+    () =>
+      [...trip.expenses]
+        .filter((e) => Boolean(e.photoUrl))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [trip.expenses]
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
@@ -102,6 +113,62 @@ export function ReceiptsView({
           </p>
         </div>
       </div>
+
+      {/* Mobile Receipt Photo Roll */}
+      {photoExpenses.length > 0 && (
+        <section aria-label="Receipt photos" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Trip photo roll ({photoExpenses.length})
+            </h2>
+            <span className="text-xs text-slate-500">
+              Tap any photo to inspect receipt
+            </span>
+          </div>
+          <div
+            data-testid="mobile-photo-roll"
+            className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 snap-x snap-mandatory"
+          >
+            {photoExpenses.map((expense) => {
+              const convertedBaseMinor = convertMinorUnits(
+                expense.amountMinor,
+                expense.currency,
+                trip.currency,
+                trip.exchangeRates,
+                expense.fxRateOverride
+              );
+              return (
+                <button
+                  key={expense.id}
+                  type="button"
+                  onClick={() => onViewPhoto(expense)}
+                  aria-label={`Inspect photo for ${expense.title}`}
+                  className="group relative w-32 sm:w-36 aspect-[3/4] rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0 snap-start text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <ResilientPhoto
+                    src={expense.photoUrl}
+                    alt={`Mobile receipt photo for ${expense.title}`}
+                    fallbackLabel={expense.title}
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                  />
+                  <div
+                    className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent"
+                    aria-hidden="true"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 p-2.5">
+                    <div className="text-xs font-medium text-white line-clamp-2 leading-snug">
+                      {expense.title}
+                    </div>
+                    <div className="mt-1 font-mono text-[11px] text-slate-200 tabular-nums">
+                      {formatMoney(convertedBaseMinor, trip.currency)}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Filter Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -226,6 +293,21 @@ export function ReceiptsView({
                         )}
                       </button>
 
+                      {expense.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => onViewPhoto(expense)}
+                          aria-label={`View photo for ${expense.title}`}
+                          className="h-12 w-9 rounded-lg overflow-hidden border border-slate-200 shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                        >
+                          <ResilientPhoto
+                            src={expense.photoUrl}
+                            alt={`Receipt photo for ${expense.title}`}
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                      )}
+
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-slate-900">
                           {expense.title}
@@ -298,49 +380,67 @@ export function ReceiptsView({
                   {/* Expanded Per-Person Share Breakdown */}
                   {isExpanded && (
                     <div className="px-4 sm:px-6 pb-4 pl-14 sm:pl-16 border-t border-slate-100 bg-slate-50/60">
-                      <div className="pt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500 mb-2">
-                        <span>
-                          Per-person shares ({splitCount} participating · exact
-                          smallest-unit sum)
-                        </span>
-                        <span className="font-mono tabular-nums text-slate-700">
-                          Total:{' '}
-                          {formatMoney(breakdown.baseTotalMinor, trip.currency)}
-                          {isForeign
-                            ? ` (${formatMoney(
-                                expense.amountMinor,
-                                expense.currency
-                              )})`
-                            : ''}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
-                        {expense.participantIds.map((pid) => {
-                          const name = travelerNameById.get(pid) ?? 'Unknown';
-                          const baseShare = breakdown.baseSharesMinor[pid] ?? 0;
-                          const origShare =
-                            breakdown.originalSharesMinor[pid] ?? 0;
-                          const isPayer = pid === expense.paidById;
-                          return (
-                            <div
-                              key={pid}
-                              className="flex items-center justify-between py-1 border-b border-slate-200/70"
-                            >
-                              <span className="text-slate-700 truncate pr-2">
-                                {name}
-                                {isPayer ? ' (payer)' : ''}
-                              </span>
-                              <span className="font-mono text-slate-900 tabular-nums shrink-0">
-                                {formatMoney(baseShare, trip.currency)}
-                                {isForeign && (
-                                  <span className="text-slate-400 ml-1">
-                                    ({formatMoney(origShare, expense.currency)})
+                      <div className="pt-3 flex flex-col sm:flex-row gap-4">
+                        {expense.photoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => onViewPhoto(expense)}
+                            aria-label={`Open full mobile photo for ${expense.title}`}
+                            className="w-24 aspect-[3/4] rounded-lg overflow-hidden border border-slate-200 shrink-0 self-start hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                          >
+                            <ResilientPhoto
+                              src={expense.photoUrl}
+                              alt={`Mobile receipt photo for ${expense.title}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500 mb-2">
+                            <span>
+                              Per-person shares ({splitCount} participating · exact
+                              smallest-unit sum)
+                            </span>
+                            <span className="font-mono tabular-nums text-slate-700">
+                              Total:{' '}
+                              {formatMoney(breakdown.baseTotalMinor, trip.currency)}
+                              {isForeign
+                                ? ` (${formatMoney(
+                                    expense.amountMinor,
+                                    expense.currency
+                                  )})`
+                                : ''}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-xs">
+                            {expense.participantIds.map((pid) => {
+                              const name = travelerNameById.get(pid) ?? 'Unknown';
+                              const baseShare = breakdown.baseSharesMinor[pid] ?? 0;
+                              const origShare =
+                                breakdown.originalSharesMinor[pid] ?? 0;
+                              const isPayer = pid === expense.paidById;
+                              return (
+                                <div
+                                  key={pid}
+                                  className="flex items-center justify-between py-1 border-b border-slate-200/70"
+                                >
+                                  <span className="text-slate-700 truncate pr-2">
+                                    {name}
+                                    {isPayer ? ' (payer)' : ''}
                                   </span>
-                                )}
-                              </span>
-                            </div>
-                          );
-                        })}
+                                  <span className="font-mono text-slate-900 tabular-nums shrink-0">
+                                    {formatMoney(baseShare, trip.currency)}
+                                    {isForeign && (
+                                      <span className="text-slate-400 ml-1">
+                                        ({formatMoney(origShare, expense.currency)})
+                                      </span>
+                                    )}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   )}

@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Camera, Trash2, X } from 'lucide-react';
+import {
+  RECEIPT_PHOTO_ASSETS,
+  compressMobileImageFile,
+} from '../data/photoAssets';
 import type {
   CurrencyCode,
   Expense,
@@ -20,6 +24,7 @@ import {
   parseNonNegativeToMinor,
 } from '../utils/format';
 import { computeExpenseBaseBreakdown } from '../utils/settlement';
+import { ResilientPhoto } from './ResilientPhoto';
 
 interface ExpenseModalProps {
   open: boolean;
@@ -59,6 +64,9 @@ export function ExpenseModal({
   const [paidById, setPaidById] = useState('');
   const [date, setDate] = useState(getTodayIso());
   const [note, setNote] = useState('');
+  const [photoUrl, setPhotoUrl] = useState<string>('');
+  const [photoError, setPhotoError] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [splitMode, setSplitMode] = useState<SplitMode>('equal');
   const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
@@ -82,6 +90,8 @@ export function ExpenseModal({
       setPaidById(editingExpense.paidById);
       setDate(editingExpense.date);
       setNote(editingExpense.note ?? '');
+      setPhotoUrl(editingExpense.photoUrl ?? '');
+      setPhotoError('');
       setSplitMode(editingExpense.splitMode);
       setParticipantIds(editingExpense.participantIds);
 
@@ -123,6 +133,8 @@ export function ExpenseModal({
       setPaidById(travelers[0]?.id ?? '');
       setDate(getTodayIso());
       setNote('');
+      setPhotoUrl('');
+      setPhotoError('');
       setSplitMode('equal');
       setParticipantIds(travelers.map((t) => t.id));
       const blankExact: Record<string, string> = {};
@@ -263,6 +275,20 @@ export function ExpenseModal({
     }
   };
 
+  const handlePhotoUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPhotoError('');
+    try {
+      const dataUrl = await compressMobileImageFile(file);
+      setPhotoUrl(dataUrl);
+    } catch {
+      setPhotoError('Could not load that image. Try a JPEG or PNG photo.');
+    } finally {
+      event.target.value = '';
+    }
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
@@ -350,6 +376,7 @@ export function ExpenseModal({
         exactSharesMinor: splitMode === 'exact' ? exactSharesMinor : undefined,
         date: date || getTodayIso(),
         note: note.trim() || undefined,
+        photoUrl: photoUrl || undefined,
       },
       editingExpense?.id
     );
@@ -818,6 +845,101 @@ export function ExpenseModal({
               placeholder="e.g. Receipt #412, included tax and tip"
               className="w-full h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-700/15"
             />
+          </div>
+
+          {/* Mobile Receipt Photo Attachment */}
+          <div className="border-t border-slate-200 pt-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-700">
+                Receipt photo (mobile)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="sr-only"
+                  aria-label="Upload or capture mobile receipt photo"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+                >
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  Snap / upload
+                </button>
+                {photoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoUrl('')}
+                    className="inline-flex items-center gap-1 h-8 px-2 rounded-md text-xs font-medium text-red-700 hover:bg-red-50 whitespace-nowrap"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {photoUrl && (
+              <div className="flex items-center gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <ResilientPhoto
+                  src={photoUrl}
+                  alt="Attached receipt photo preview"
+                  className="h-16 w-12 rounded-md object-cover border border-slate-200 shrink-0"
+                />
+                <div className="text-xs text-slate-600 min-w-0">
+                  <div className="font-medium text-slate-900">
+                    Mobile photo attached
+                  </div>
+                  <div className="text-slate-500 mt-0.5">
+                    Visible in Receipts ledger and trip photo roll
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <span className="block text-[11px] text-slate-500 mb-1.5">
+                Or pick a trip mobile photo asset:
+              </span>
+              <div className="grid grid-cols-5 gap-2">
+                {RECEIPT_PHOTO_ASSETS.map((asset) => {
+                  const selected = photoUrl === asset.src;
+                  return (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      onClick={() =>
+                        setPhotoUrl(selected ? '' : asset.src)
+                      }
+                      aria-pressed={selected}
+                      aria-label={`Select photo ${asset.label}`}
+                      className={`relative aspect-[3/4] rounded-lg overflow-hidden border-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                        selected
+                          ? 'border-blue-700 ring-2 ring-blue-700/20'
+                          : 'border-slate-200 hover:border-slate-400'
+                      }`}
+                    >
+                      <ResilientPhoto
+                        src={asset.src}
+                        alt={asset.alt}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {photoError && (
+              <p role="alert" className="text-xs text-red-700">
+                {photoError}
+              </p>
+            )}
           </div>
 
           {/* Footer Actions */}

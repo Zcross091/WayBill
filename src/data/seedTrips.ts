@@ -1,10 +1,12 @@
 import type { Trip } from '../types/trip';
 import { createDefaultExchangeRates } from '../utils/format';
+import { SEED_EXPENSE_PHOTOS, TRIP_COVER_ASSET } from './photoAssets';
 
 export const SEED_TRIPS: Trip[] = [
   {
     id: 'trip_kyoto_autumn',
     name: 'Kyoto & Osaka Autumn Trip',
+    coverPhotoUrl: TRIP_COVER_ASSET.src,
     currency: 'USD',
     exchangeRates: createDefaultExchangeRates(),
     createdAt: '2026-10-12',
@@ -27,6 +29,7 @@ export const SEED_TRIPS: Trip[] = [
         splitMode: 'equal',
         date: '2026-10-14',
         note: 'Full house booking near Hanamikoji',
+        photoUrl: SEED_EXPENSE_PHOTOS.exp_ryokan,
       },
       {
         id: 'exp_haruka',
@@ -39,6 +42,7 @@ export const SEED_TRIPS: Trip[] = [
         splitMode: 'equal',
         date: '2026-10-14',
         note: '5 reserved seats KIX to Kyoto Station',
+        photoUrl: SEED_EXPENSE_PHOTOS.exp_haruka,
       },
       {
         id: 'exp_pontocho',
@@ -51,6 +55,7 @@ export const SEED_TRIPS: Trip[] = [
         splitMode: 'equal',
         date: '2026-10-15',
         note: 'Noah rested at the townhouse',
+        photoUrl: SEED_EXPENSE_PHOTOS.exp_pontocho,
       },
       {
         id: 'exp_arashiyama_taxi',
@@ -87,6 +92,7 @@ export const SEED_TRIPS: Trip[] = [
         splitMode: 'equal',
         date: '2026-10-17',
         note: 'Shared plates across three stalls',
+        photoUrl: SEED_EXPENSE_PHOTOS.exp_dotonbori,
       },
       {
         id: 'exp_nishiki_coffee',
@@ -99,6 +105,7 @@ export const SEED_TRIPS: Trip[] = [
         splitMode: 'equal',
         date: '2026-10-18',
         note: 'Kenji caught an early train to Kobe',
+        photoUrl: SEED_EXPENSE_PHOTOS.exp_nishiki_coffee,
       },
     ],
     settlements: [],

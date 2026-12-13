@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ExchangeRatesModal } from './components/ExchangeRatesModal';
 import { ExpenseModal } from './components/ExpenseModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { NewTripModal } from './components/NewTripModal';
 import { OverviewView } from './components/OverviewView';
+import { PhotoLightboxModal } from './components/PhotoLightboxModal';
 import { PostSettlementGuardModal } from './components/PostSettlementGuardModal';
 import { ReceiptsView } from './components/ReceiptsView';
 import { SettlementView } from './components/SettlementView';
 import { Sidebar, type WorkspaceView } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { TravelersView } from './components/TravelersView';
+import { SEED_EXPENSE_PHOTOS, TRIP_COVER_ASSET } from './data/photoAssets';
 import { SEED_TRIPS } from './data/seedTrips';
 import type {
   CurrencyCode,
@@ -73,8 +76,16 @@ function migrateTrip(raw: Record<string, unknown>): Trip {
       (e.exactSharesMinor as Record<string, number> | undefined) ??
       (e.exactSharesCents as Record<string, number> | undefined);
 
+    const expenseId = String(e.id);
+    const photoUrl =
+      typeof e.photoUrl === 'string'
+        ? e.photoUrl
+        : e.photoUrl === undefined
+          ? SEED_EXPENSE_PHOTOS[expenseId]
+          : undefined;
+
     return {
-      id: String(e.id),
+      id: expenseId,
       title: String(e.title ?? ''),
       category: (e.category as Expense['category']) ?? 'other',
       currency: expCurrency,
@@ -91,6 +102,7 @@ function migrateTrip(raw: Record<string, unknown>): Trip {
       exactSharesMinor,
       date: String(e.date ?? ''),
       note: typeof e.note === 'string' ? e.note : undefined,
+      photoUrl: photoUrl || undefined,
     };
   });
 
@@ -115,9 +127,18 @@ function migrateTrip(raw: Record<string, unknown>): Trip {
     date: String(s.date ?? ''),
   }));
 
+  const tripId = String(raw.id);
+  const coverPhotoUrl =
+    typeof raw.coverPhotoUrl === 'string'
+      ? raw.coverPhotoUrl
+      : raw.coverPhotoUrl === undefined && tripId === 'trip_kyoto_autumn'
+        ? TRIP_COVER_ASSET.src
+        : undefined;
+
   return {
-    id: String(raw.id),
+    id: tripId,
     name: String(raw.name ?? 'Untitled Trip'),
+    coverPhotoUrl: coverPhotoUrl || undefined,
     currency: baseCurrency,
     exchangeRates,
     travelers: Array.isArray(raw.travelers)
@@ -183,6 +204,8 @@ export default function App() {
 
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [viewingPhotoExpense, setViewingPhotoExpense] =
+    useState<Expense | null>(null);
   const [newTripModalOpen, setNewTripModalOpen] = useState(false);
   const [fxModalOpen, setFxModalOpen] = useState(false);
   const [pendingGuard, setPendingGuard] =
@@ -401,10 +424,12 @@ export default function App() {
     name: string;
     currency: CurrencyCode;
     travelerNames: string[];
+    coverPhotoUrl?: string;
   }) => {
     const newTrip: Trip = {
       id: `trip_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: payload.name,
+      coverPhotoUrl: payload.coverPhotoUrl,
       currency: payload.currency,
       exchangeRates: createDefaultExchangeRates(),
       travelers: payload.travelerNames.map((name, idx) =>
@@ -473,7 +498,7 @@ export default function App() {
           onOpenAddExpense={openAddExpenseModal}
         />
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-8 pb-24 lg:pb-8">
           {activeView === 'overview' && (
             <OverviewView
               trip={activeTrip}
@@ -481,6 +506,7 @@ export default function App() {
               onNavigate={setActiveView}
               onOpenAddExpense={openAddExpenseModal}
               onEditExpense={openEditExpenseModal}
+              onViewPhoto={setViewingPhotoExpense}
               onRecordSettlement={handleRecordSettlement}
               onDismissPostSettlementNotice={handleDismissPostSettlementNotice}
             />
@@ -492,6 +518,7 @@ export default function App() {
               onOpenAddExpense={openAddExpenseModal}
               onEditExpense={openEditExpenseModal}
               onDeleteExpense={handleRequestDeleteExpense}
+              onViewPhoto={setViewingPhotoExpense}
             />
           )}
 
@@ -516,6 +543,20 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <MobileBottomNav
+        activeView={activeView}
+        expenseCount={activeTrip.expenses.length}
+        transferCount={calculation.transfers.length}
+        onSelectView={setActiveView}
+      />
+
+      <PhotoLightboxModal
+        expense={viewingPhotoExpense}
+        trip={activeTrip}
+        onClose={() => setViewingPhotoExpense(null)}
+        onEditExpense={openEditExpenseModal}
+      />
 
       <ExpenseModal
         open={expenseModalOpen}
