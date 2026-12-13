@@ -57,17 +57,15 @@ jobs:
           |---|---|
           | Windows 10/11 | `WayBill_*_x64-setup.exe` (installer) or `WayBill_*_x64_en-US.msi` |
           | macOS (Intel + Apple Silicon) | `WayBill_*_universal.dmg` |
-          | Android 7.0+ | `WayBill_*_universal.apk` |
 
           **First launch notes**
 
           - **Windows:** if SmartScreen appears, choose *More info → Run anyway* (the build is unsigned).
           - **macOS:** the build is unsigned, so right-click the app → *Open*, or run
             `xattr -cr /Applications/WayBill.app` once if macOS reports the app is damaged.
-          - **Android:** allow *Install unknown apps* for your browser/file manager, then open the APK.
 
           The website zip (`waybill-site.zip`) is the web version of the same app.
-          Desktop and Android builds are produced automatically by the Release workflow.
+          Desktop builds are produced automatically by the Release workflow.
           EOF
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" waybill-site.zip --title "WayBill" --notes-file release-notes.md --latest
@@ -130,64 +128,3 @@ jobs:
           fi
           cp "$DMG" "WayBill_${VERSION}_universal.dmg"
           gh release upload "$TAG" "WayBill_${VERSION}_universal.dmg" --clobber
-
-  # Android APK -> attached to the release.
-  build-android:
-    name: Build Android APK
-    runs-on: ubuntu-24.04
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - run: npm ci
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: Set up Android SDK
-        run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          export ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.3.13750724
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la "$ANDROID_HOME"
-          ls -la "$ANDROID_HOME/cmdline-tools" || echo "NO CMDLINE TOOLS DIR"
-          ls -la "$ANDROID_HOME/ndk" || echo "NO NDK DIR"
-          test -d "$ANDROID_HOME" && echo "SDK_DIR_OK"
-          test -d "$ANDROID_HOME/cmdline-tools/latest/bin" && echo "CMDTOOLS_OK"
-          test -d "$ANDROID_HOME/ndk/27.3.13750724" && echo "NDK_OK"
-      - run: npx tauri android init --ci
-      - run: npm run tauri:android:build -- --apk
-      - name: Sign Android APK
-        run: |
-          set -euo pipefail
-          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
-          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
-          if [ -z "$APK" ]; then
-            echo "::error::No APK produced by the android build"
-            exit 1
-          fi
-          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
-          echo "Using build-tools: $BUILD_TOOLS"
-          "$BUILD_TOOLS/zipalign" -p -f 4 "$APK" unsigned-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks src-tauri/waybill-release.keystore \
-            --ks-pass pass:waybill-release \
-            --key-pass pass:waybill-release \
-            --ks-key-alias waybill \
-            --out "WayBill_${VERSION}_universal.apk" \
-            unsigned-aligned.apk
-          "$BUILD_TOOLS/apksigner" verify --verbose "WayBill_${VERSION}_universal.apk"
-      - name: Upload Android APK to release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="build-${{ github.run_number }}"
-          VERSION=$(python3 -c "import json;print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
-          gh release upload "$TAG" "WayBill_${VERSION}_universal.apk" --clobber

@@ -12,10 +12,7 @@
     "lint": "tsc --noEmit",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build",
-    "tauri:android": "tauri android",
-    "tauri:android:dev": "tauri android dev",
-    "tauri:android:build": "tauri android build"
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
