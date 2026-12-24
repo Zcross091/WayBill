@@ -7,6 +7,10 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178c6.svg)](https://www.typescriptlang.org/)
 [![Vite 8](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vite.dev/)
 [![Tauri v2 Desktop](https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS-16a34a.svg)](https://v2.tauri.app/distribute/distribution/)
+[![GitHub Stars](https://img.shields.io/github/stars/Zcross091/WayBill?style=social)](https://github.com/Zcross091/WayBill/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Zcross091/WayBill?style=social)](https://github.com/Zcross091/WayBill/network/members)
+[![GitHub Views](https://ghcounter.readthedocs.io/badge/?style=flat)](https://github.com/Zcross091/WayBill)
+[![GitHub Downloads](https://img.shields.io/github/downloads/Zcross091/WayBill/total?style=flat)](https://github.com/Zcross091/WayBill/releases)
 
 WayBill tracks shared lodging, meals, transit, and activity receipts across friends, maintains live per-person balances in exact smallest-unit integer arithmetic, and computes the minimum number of direct transfers required to settle every balance to zero.
 
@@ -90,6 +94,11 @@ Pre-built desktop installers are published automatically on every release via Gi
 
 Download the latest release from the [GitHub Releases](https://github.com/Zcross091/WayBill/releases/latest) page.
 
+### Download Statistics
+
+- **Total downloads:** {{TOTAL_DOWNLOADS}} *(tracked via GitHub release downloads API)*
+- **Recent activity:** Visitors tracked via [GitHub insights](https://github.com/Zcross091/WayBill/insights/pulse)
+
 ---
 
 ## Local Development
@@ -172,7 +181,7 @@ npm run build
 ```
 
 Test suites cover:
-- Smallest-unit integer rounding across 2-decimal and 0-decimal currencies (`USD`, `EUR`, `GBP`, `JPY`, `CAD`, `CHF`, `AUD`, `MXN`, `INR`)
+- Smallest-unit integer rounding across 2-decimal and 0-decimal currencies (`USD`, `EUR`, `GBP`, `JPY`, `CAD`, `CHF`, `AUX`, `MXN`, `INR`)
 - Multi-currency conversion and per-receipt FX overrides without penny drift
 - Post-settlement expense edits, deletions, and automatic refund adjustments
 - Globally optimal minimum-transfer settlement and randomized multi-currency stress tests
@@ -205,3 +214,28 @@ The **Map** tab integrates **Google Maps Platform** strictly client-side via `@v
 - **Security:** See [`SECURITY.md`](./SECURITY.md) for responsible disclosure guidelines. Never commit `.env` files or API keys.
 - **Contributing:** See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for development workflow and pull request guidelines.
 - **License:** Distributed under the [MIT License](./LICENSE).
+
+---
+
+<!--
+📊 **Metrics Dashboard**
+
+| Metric | Value | Trend |
+|---|---|---|
+| 🌐 Total Visits | {{TOTAL_VISITS}} | ↗️ Growing |
+| ⬇️ Total Downloads | {{TOTAL_DOWNLOADS}} | ↗️ Growing |
+| ⭐️ GitHub Stars | {{GITHUB_STARS}} | → Stable |
+-->
+
+<!--
+## SEO Improvements
+
+This project includes the following SEO best practices:
+
+- **Meta tags:** Open Graph and Twitter Card tags are configured in `site/index.html`
+- **Schema.org JSON-LD:** Structured data for `WebApplication` and `FAQPage` is included in `site/index.html`
+- **Sitemap:** `site/sitemap.xml` covers the main site and gallery page
+- **Robots.txt:** `site/robots.txt` controls crawler access
+- **Canonical URL:** Set to `https://zcross091.github.io/WayBill/` in the head section
+- **Priority keywords:** group trip splitter, expense splitter, travel budget, settlement calculator, offline expense tracker
+-->
