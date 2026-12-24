@@ -81,6 +81,14 @@ Financial correctness is treated as a first-class invariant and verified by auto
 | **Travelers & Live Balances** | **Minimum-Transfer Settlement** |
 | ![WayBill travelers balances](./site/assets/shot-travelers.png) | ![WayBill settlement transfers](./site/assets/shot-settle.png) |
 
+### Animated Walkthrough
+
+Create a trip, log receipts, and settle up in 22 seconds:
+
+<p align="center">
+  <img src="./assets/waybill-walkthrough.gif" alt="WayBill animated walkthrough: create a trip, log receipts, and settle up with the fewest transfers" width="720">
+</p>
+
 ---
 
 ## Desktop Downloads
